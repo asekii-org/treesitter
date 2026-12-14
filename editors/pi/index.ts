@@ -189,7 +189,7 @@ export default function (pi: ExtensionAPI): void {
       type: "object",
       properties: {
         ...TARGET,
-        direction: { type: "string", enum: ["incoming", "outgoing"], description: "incoming: callers; outgoing: callees" },
+        direction: { type: "string", enum: ["incoming", "outgoing"] as const, description: "incoming: callers; outgoing: callees" },
       },
       required: ["path", "line", "symbol", "direction"],
       additionalProperties: false,
