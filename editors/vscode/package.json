@@ -2,7 +2,7 @@
   "name": "treesitter-lsp",
   "displayName": "Tree-sitter LSP",
   "description": "Client for treesitter-lsp: one language server for every installed Tree-sitter grammar.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "shpeckman",
   "license": "MIT",
   "repository": {
@@ -10,7 +10,7 @@
     "url": "https://github.com/asekii-org/treesitter"
   },
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.91.0"
   },
   "categories": [
     "Programming Languages"
@@ -66,6 +66,6 @@
     ]
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^12.0.0"
   }
 }
