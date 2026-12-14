@@ -1,0 +1,14 @@
+# .gitignore
+/docs/
+/lib/
+/bin/
+/.show-your-work/
+/.shards/
+shard.lock
+*.dwarf
+/ext/*.o
+/.claude/
+/spec/fixtures/*/scanner.c.o
+/editors/vscode/node_modules/
+/editors/vscode/.vscode-test/
+/editors/vscode/*.vsix

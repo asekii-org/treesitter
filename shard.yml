@@ -1,0 +1,19 @@
+# shard.yml
+name: treesitter
+version: 0.6.0
+
+authors:
+  - shpeckman
+
+description: |
+  Crystal bindings to the Tree-sitter C library, vendored: grammars loaded at run time, incremental parsing from
+  strings or chunked readers, syntax tree nodes and queries with predicates, and one language server for every
+  Tree-sitter grammar.
+
+crystal: ">= 1.22.0"
+
+license: MIT
+
+targets:
+  treesitter-lsp:
+    main: src/tree_sitter/lsp/cli.cr

@@ -1,0 +1,26 @@
+{
+  "name": "treesitter-lsp",
+  "displayName": "Tree-sitter LSP",
+  "description": "Diagnostics, symbols, cross-file definitions and references, hovers and call hierarchy for every installed Tree-sitter grammar",
+  "author": {
+    "name": "shpeckman"
+  },
+  "homepage": "https://github.com/asekii-org/treesitter",
+  "repository": "https://github.com/asekii-org/treesitter",
+  "license": "MIT",
+  "keywords": ["lsp", "tree-sitter", "code-intelligence"],
+  "userConfig": {
+    "query_directory": {
+      "type": "directory",
+      "title": "Query directory",
+      "description": "Directory searched for <grammar>/<kind>.scm query files before the installed ones (optional)",
+      "default": ""
+    },
+    "diagnostics": {
+      "type": "string",
+      "title": "Diagnostics",
+      "description": "Severity of syntax-error diagnostics: error, warning, information, hint or off (optional, default error)",
+      "default": ""
+    }
+  }
+}
