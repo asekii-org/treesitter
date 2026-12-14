@@ -1,6 +1,7 @@
 {
   "name": "treesitter-lsp",
   "displayName": "Tree-sitter LSP",
+  "version": "0.1.0",
   "description": "Diagnostics, symbols, cross-file definitions and references, hovers and call hierarchy for every installed Tree-sitter grammar",
   "author": {
     "name": "shpeckman"

@@ -50,6 +50,12 @@ treesitter-lsp [--stdio] [--queries DIR]...
 The server speaks LSP over standard input and output. `--queries DIR` (repeatable) is searched for query files before
 the installed ones. Grammars and queries are installed with `tools/grammars.sh install [NAME...]`.
 
+In Claude Code, with `treesitter-lsp` on the `PATH`, the plugin installs from this repository's marketplace:
+
+```
+/plugin install treesitter-lsp --marketplace asekii-org/treesitter
+```
+
 As a library:
 
 ```crystal
