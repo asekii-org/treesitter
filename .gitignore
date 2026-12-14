@@ -8,7 +8,10 @@ shard.lock
 *.dwarf
 /ext/*.o
 /.claude/
+/.pi/
 /spec/fixtures/*/scanner.c.o
 /editors/vscode/node_modules/
 /editors/vscode/.vscode-test/
 /editors/vscode/*.vsix
+/editors/vscode/dist/
+/editors/vscode/bin/

@@ -2,6 +2,16 @@
 
 require "semantic_version"
 
+{% if flag?(:win32) %}
+  # :nodoc:
+  @[Link("kernel32")]
+  lib LibKernel32
+    fun LoadLibraryW(path : UInt16*) : Void*
+    fun GetProcAddress(handle : Void*, name : UInt8*) : Void*
+    fun GetLastError : UInt32
+  end
+{% end %}
+
 module TreeSitter
   # A grammar: the parse tables a `Parser` uses. Load one from a shared library with `Language.load`, or wrap the
   # pointer a linked `tree_sitter_<name>` function returns. Loaded libraries stay open for the life of the process.
@@ -36,11 +46,18 @@ module TreeSitter
       "/usr/lib64",
     ]
 
-    # Finds the shared library for grammar *name* in `directories`, looking for `libtree-sitter-<name>.so` and
-    # `<name>.so` in each directory; returns its path, or `nil` when no library exists.
+    # Finds the shared library for grammar *name* in `directories`, using the platform library naming convention;
+    # returns its path, or `nil` when no library exists.
     def self.find(name : String) : String?
+      filenames = {% if flag?(:win32) %}
+                    {"tree-sitter-#{name}.dll", "#{name}.dll"}
+                  {% elsif flag?(:darwin) %}
+                    {"libtree-sitter-#{name}.dylib", "#{name}.dylib", "libtree-sitter-#{name}.so", "#{name}.so"}
+                  {% else %}
+                    {"libtree-sitter-#{name}.so", "#{name}.so"}
+                  {% end %}
       directories.each do |directory|
-        {"libtree-sitter-#{name}.so", "#{name}.so"}.each do |filename|
+        filenames.each do |filename|
           path = File.join(directory, filename)
           return path if File.file?(path)
         end
@@ -66,10 +83,19 @@ module TreeSitter
     # Opens the shared library at *path* and calls its *symbol* (by default `tree_sitter_<name>`, dashes as
     # underscores); raises `Error` when the library or the symbol is missing.
     def self.load(path : String, name : String, symbol : String = "tree_sitter_#{name.tr("-", "_")}") : Language
-      handle = LibC.dlopen(path, LibC::RTLD_NOW | LibC::RTLD_LOCAL)
-      raise Error.new("cannot open #{path}: #{dl_error}") if handle.null?
-      entry = LibC.dlsym(handle, symbol)
-      raise Error.new("#{path} has no #{symbol}: #{dl_error}") if entry.null?
+      handle = Pointer(Void).null
+      entry = Pointer(Void).null
+      {% if flag?(:win32) %}
+        handle = LibKernel32.LoadLibraryW(path.to_utf16)
+        raise Error.new("cannot open #{path}: Windows error #{LibKernel32.GetLastError}") if handle.null?
+        entry = LibKernel32.GetProcAddress(handle, symbol)
+        raise Error.new("#{path} has no #{symbol}: Windows error #{LibKernel32.GetLastError}") if entry.null?
+      {% else %}
+        handle = LibC.dlopen(path, LibC::RTLD_NOW | LibC::RTLD_LOCAL)
+        raise Error.new("cannot open #{path}: #{dl_error}") if handle.null?
+        entry = LibC.dlsym(handle, symbol)
+        raise Error.new("#{path} has no #{symbol}: #{dl_error}") if entry.null?
+      {% end %}
       new(Proc(Void*).new(entry, Pointer(Void).null).call, name)
     end
 
@@ -196,9 +222,11 @@ module TreeSitter
       Array(Int32).new(count.to_i) { |index| pointer[index].to_i }
     end
 
-    private def self.dl_error : String
-      message = LibC.dlerror
-      message.null? ? "unknown error" : String.new(message)
-    end
+    {% unless flag?(:win32) %}
+      private def self.dl_error : String
+        message = LibC.dlerror
+        message.null? ? "unknown error" : String.new(message)
+      end
+    {% end %}
   end
 end

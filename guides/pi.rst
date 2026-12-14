@@ -8,12 +8,18 @@ Installing
 ----------
 
 ``editors/pi`` is a `pi <https://pi.dev>`__ extension that runs
-``treesitter-lsp`` for the files the agent works on. Put the executable on
-``PATH`` first:
+``treesitter-lsp`` for the files the agent works on. Install the standalone
+server on Linux or macOS (Windows PowerShell uses ``install.ps1`` from the
+same release):
 
 .. code-block:: sh
 
-   ln -s "$PWD/bin/treesitter-lsp" ~/.local/bin/
+   curl -fsSL https://github.com/asekii-org/treesitter/releases/latest/download/install.sh | sh
+   treesitter-lsp grammar install c cpp python
+
+The installer verifies the release archive before putting the executable in
+``~/.local/bin``. For development, ``shards build --release treesitter-lsp``
+and a symlink into ``~/.local/bin`` are equivalent.
 
 The repository is a pi package:
 

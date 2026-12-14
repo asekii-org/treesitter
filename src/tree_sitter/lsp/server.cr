@@ -125,10 +125,20 @@ module TreeSitter::LSP
         uri = item["uri"].as_s
         text = item["text"].as_s
         language_id = item["languageId"].as_s
-        grammar = @languages.for_document(language_id, Document.path(uri), text)
+        path = Document.path(uri)
+        grammar = @languages.for_document(language_id, path, text)
         document = Document.new(uri, language_id, item["version"].as_i, text, @encoding, grammar)
         @documents[uri] = document
         publish_diagnostics(document)
+        if grammar.nil? && (name = @languages.names_for_document(language_id, path, text).first?)
+          notify("treesitter/grammarMissing") do |json|
+            json.object do
+              json.field "language", name
+              json.field "uri", uri
+              json.field "command", "treesitter-lsp grammar install #{name}"
+            end
+          end
+        end
       when "textDocument/didChange"
         document = document(params) || return
         document.change(params.dig("textDocument", "version").as_i, params["contentChanges"].as_a)

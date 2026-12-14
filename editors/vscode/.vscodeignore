@@ -1,3 +1,9 @@
-node_modules/**/*.md
+node_modules/**
 .vscode-test/**
 test/**
+scripts/**
+extension.js
+server.js
+grammars.js
+package-lock.json
+*.vsix

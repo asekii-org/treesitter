@@ -115,11 +115,18 @@ module TreeSitter::LSP
       end
     end
 
+    # Returns the possible grammar names for a document: its LSP language id first, then its path or first line.
+    def names_for_document(language_id : String, path : String, text : String) : Array(String)
+      {FileType.for_language_id(language_id), FileType.detect(path, text)}.to_a.compact.uniq
+    end
+
     # Returns the grammar for a document: the one its LSP language id names, else the one its path or first line
     # detects (`FileType`).
     def for_document(language_id : String, path : String, text : String) : Grammar?
-      FileType.for_language_id(language_id).try { |name| self[name]?.try { |grammar| return grammar } }
-      FileType.detect(path, text).try { |name| self[name]? }
+      names_for_document(language_id, path, text).each do |name|
+        self[name]?.try { |grammar| return grammar }
+      end
+      nil
     end
 
     # Returns the grammar for the injected language *name*: by LSP language id, else by name.

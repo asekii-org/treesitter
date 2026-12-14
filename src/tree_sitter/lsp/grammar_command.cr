@@ -1,0 +1,69 @@
+# src/tree_sitter/lsp/grammar_command.cr
+
+module TreeSitter::LSP
+  # :nodoc:
+  module GrammarCommand
+    def self.run(arguments : Array(String), output : IO = STDOUT, error : IO = STDERR) : Int32
+      args = arguments.dup
+      action = args.shift? || "list"
+      available = false
+      json = false
+      force = false
+      help = action.in?("-h", "--help")
+      index_url = GrammarPacks.default_index
+      parser = OptionParser.new do |options|
+        options.banner = <<-USAGE
+          Usage: treesitter-lsp grammar COMMAND [OPTIONS] [NAME...]
+
+          Commands:
+            list      List installed grammars; --available includes the release index
+            install   Install NAME grammars and their dependencies
+            update    Update all installed grammars, or only NAME grammars
+
+          Options:
+          USAGE
+        options.on("--available", "Include grammars available in the release index") { available = true }
+        options.on("--json", "Write machine-readable JSON") { json = true }
+        options.on("-f", "--force", "Reinstall even when the revision is current") { force = true }
+        options.on("--index URL", "Read a different grammar release index") { |url| index_url = url }
+        options.on("-h", "--help", "Show this help") { help = true }
+      end
+      parser.parse(args)
+      if help
+        output.puts parser
+        return 0
+      end
+      installer = GrammarPacks::Installer.new(index_url)
+      case action
+      when "list"
+        raise ArgumentError.new("grammar list takes no names") unless args.empty?
+        raise ArgumentError.new("--force applies only to install") if force
+        statuses = installer.list(available)
+      when "install"
+        raise ArgumentError.new("grammar install needs at least one NAME") if args.empty?
+        raise ArgumentError.new("--available applies only to list") if available
+        statuses = installer.install(args, force)
+      when "update"
+        raise ArgumentError.new("--available applies only to list") if available
+        raise ArgumentError.new("--force applies only to install") if force
+        statuses = installer.update(args)
+      else
+        raise ArgumentError.new("unknown grammar command #{action.inspect}; expected list, install or update")
+      end
+      if json
+        JSON.build(output) { |builder| statuses.to_json(builder) }
+        output.puts
+      else
+        output.printf("%-24s %-12s %-12s %s\n", "NAME", "STATUS", "INSTALLED", "REGISTRY")
+        statuses.each do |status|
+          output.printf("%-24s %-12s %-12.12s %s\n", status.name, status.status,
+            status.installed || "-", status.revision || "-")
+        end
+      end
+      0
+    rescue ex : ArgumentError | Error | IO::Error
+      error.puts "treesitter-lsp: #{ex.message}"
+      1
+    end
+  end
+end

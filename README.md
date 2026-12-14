@@ -42,19 +42,46 @@ grammar and queries are installed gets diagnostics, semantic tokens, folding, do
 definitions and references across files, hovers, call hierarchy, highlights and renames, selection ranges and
 indentation, with no per-language code.
 
+Install **Tree-sitter LSP** (`shpeckman.treesitter-lsp`) from the Visual Studio Marketplace or Open VSX in VS
+Code/VSCodium. Platform packages include the server. Run **Tree-sitter LSP: Install Grammar** to install verified
+grammar and query packs; no compiler, Crystal or Node.js installation is needed. See the
+[editor guide](guides/vscode.rst).
+
+For Claude Code and pi, install the standalone server on Linux or macOS:
+
 ```sh
-shards build --release treesitter-lsp   # bin/treesitter-lsp
-treesitter-lsp [--stdio] [--queries DIR]...
+curl -fsSL https://github.com/asekii-org/treesitter/releases/latest/download/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://github.com/asekii-org/treesitter/releases/latest/download/install.ps1 | iex
+```
+
+Then install the editor package:
+
+```text
+/plugin install treesitter-lsp --marketplace asekii-org/treesitter   # Claude Code
+```
+
+```sh
+pi install git:github.com/asekii-org/treesitter                     # pi
+```
+
+Manage grammars with the same server for every client:
+
+```sh
+treesitter-lsp grammar list --available
+treesitter-lsp grammar install c cpp python
+treesitter-lsp grammar update
+treesitter-lsp --version   # server, ABI and pack compatibility
 ```
 
 The server speaks LSP over standard input and output. `--queries DIR` (repeatable) is searched for query files before
-the installed ones. Grammars and queries are installed with `tools/grammars.sh install [NAME...]`.
-
-In Claude Code, with `treesitter-lsp` on the `PATH`, the plugin installs from this repository's marketplace:
-
-```
-/plugin install treesitter-lsp --marketplace asekii-org/treesitter
-```
+the installed ones. For development, `shards build --release treesitter-lsp` builds `bin/treesitter-lsp` and
+`tools/grammars.sh install [NAME...]` builds grammars from their pinned sources. Every release also provides standalone
+archives, platform VSIX files and SHA-256 checksums.
 
 As a library:
 
@@ -88,6 +115,8 @@ exit TreeSitter::LSP::Server.new(STDIN, STDOUT, query_directories: ["/path/to/qu
   file extensions
 - [pi](guides/pi.rst): the extension's tools, problems after edits, settings
   and checks
+- [Releasing](guides/releasing.rst): server and grammar artifacts, marketplace
+  publication and version compatibility
 
 ## License
 

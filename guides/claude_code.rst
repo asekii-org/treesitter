@@ -9,12 +9,19 @@ Installing
 
 ``editors/claude-code`` is a `Claude Code plugin
 <https://code.claude.com/docs/en/plugins/code-intelligence>`__ that runs
-``treesitter-lsp`` for the files of every grammar with a known extension. Put
-the executable on ``PATH`` first:
+``treesitter-lsp`` for the files of every grammar with a known extension.
+Install the standalone server on Linux or macOS (Windows PowerShell uses
+``install.ps1`` from the same release):
 
 .. code-block:: sh
 
-   ln -s "$PWD/bin/treesitter-lsp" ~/.local/bin/
+   curl -fsSL https://github.com/asekii-org/treesitter/releases/latest/download/install.sh | sh
+   treesitter-lsp grammar install c cpp python
+
+The installer verifies the release archive before putting the executable in
+``~/.local/bin``. No compiler or Crystal installation is needed. For
+development, ``shards build --release treesitter-lsp`` and a symlink into
+``~/.local/bin`` are equivalent.
 
 The repository is the plugin's marketplace:
 

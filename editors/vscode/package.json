@@ -1,13 +1,18 @@
 {
   "name": "treesitter-lsp",
   "displayName": "Tree-sitter LSP",
-  "description": "Client for treesitter-lsp: one language server for every installed Tree-sitter grammar.",
-  "version": "0.3.0",
+  "description": "One language server for every installed Tree-sitter grammar, with managed server and grammar installation.",
+  "version": "0.6.3",
   "publisher": "shpeckman",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/asekii-org/treesitter"
+    "url": "https://github.com/asekii-org/treesitter",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://github.com/asekii-org/treesitter#readme",
+  "bugs": {
+    "url": "https://github.com/asekii-org/treesitter/issues"
   },
   "engines": {
     "vscode": "^1.91.0"
@@ -15,18 +20,40 @@
   "categories": [
     "Programming Languages"
   ],
+  "keywords": [
+    "tree-sitter",
+    "language-server",
+    "lsp",
+    "semantic-tokens"
+  ],
+  "icon": "icon.png",
+  "extensionKind": [
+    "workspace"
+  ],
   "activationEvents": [
     "onStartupFinished"
   ],
-  "main": "./extension.js",
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test:unit": "node --test test/unit/*.test.js",
+    "test": "npm run test:unit",
+    "vscode:prepublish": "npm run build",
+    "package": "node scripts/package.js"
+  },
   "contributes": {
     "configuration": {
       "title": "Tree-sitter LSP",
       "properties": {
         "treesitterLsp.path": {
           "type": "string",
-          "default": "treesitter-lsp",
-          "description": "Path of the treesitter-lsp executable."
+          "default": "",
+          "description": "Optional treesitter-lsp executable override. Empty uses the bundled server or installs the verified server for this platform."
+        },
+        "treesitterLsp.serverIndex": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Advanced: HTTPS URL of the server release index used when no server is bundled. Empty uses the extension's matching release. `#treesitterLsp.path#` takes precedence."
         },
         "treesitterLsp.queryDirectories": {
           "type": "array",
@@ -62,10 +89,24 @@
       {
         "command": "treesitterLsp.restart",
         "title": "Tree-sitter LSP: Restart Server"
+      },
+      {
+        "command": "treesitterLsp.installGrammar",
+        "title": "Tree-sitter LSP: Install Grammar",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "treesitterLsp.updateGrammars",
+        "title": "Tree-sitter LSP: Update Installed Grammars"
       }
     ]
   },
   "dependencies": {
-    "vscode-languageclient": "^12.0.0"
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "ovsx": "0.10.6"
   }
 }

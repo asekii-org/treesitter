@@ -1,0 +1,255 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, without the leading v
+        required: true
+        type: string
+      publish:
+        description: Publish editor packages (tag runs only)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', inputs.version) }}
+
+jobs:
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, target: linux-x64, binary: treesitter-lsp}
+          - {os: ubuntu-24.04-arm, target: linux-arm64, binary: treesitter-lsp}
+          - {os: macos-13, target: darwin-x64, binary: treesitter-lsp}
+          - {os: macos-14, target: darwin-arm64, binary: treesitter-lsp}
+          - {os: windows-latest, target: win32-x64, binary: treesitter-lsp.exe}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22
+      - name: Install static Linux libraries
+        if: startsWith(matrix.target, 'linux-')
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libpcre2-dev libxml2-dev libyaml-dev zlib1g-dev libgc-dev libevent-dev libgmp-dev liblz4-dev libzstd-dev
+      - run: shards install
+      - name: Build standalone server
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist build
+          flags=()
+          [[ ${{ matrix.target }} == linux-* ]] && flags+=(--static)
+          crystal build --release "${flags[@]}" src/tree_sitter/lsp/cli.cr -o "build/${{ matrix.binary }}"
+          tools/bundle-server.sh "build/${{ matrix.binary }}"
+          "build/${{ matrix.binary }}" --version
+          tools/package-server.sh "${RELEASE_VERSION#v}" "${{ matrix.target }}" "build/${{ matrix.binary }}" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  grammar-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22
+      - name: Validate release version
+        run: |
+          set -euo pipefail
+          version=${RELEASE_VERSION#v}
+          test "$version" = "$(awk '/^version:/ {print $2}' shard.yml)"
+          test "$version" = "$(node -p "require('./editors/vscode/package.json').version")"
+      - id: matrix
+        run: echo "matrix=$(crystal run tools/release.cr -- grammar-matrix 16)" >> "$GITHUB_OUTPUT"
+
+  grammars:
+    needs: grammar-matrix
+    strategy:
+      fail-fast: false
+      max-parallel: 24
+      matrix:
+        include: ${{ fromJSON(needs.grammar-matrix.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install current Bash
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+      - name: Install yq 4.55.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          case "$(uname -s)" in
+            Linux) os=Linux; exe=yq;;
+            Darwin) os=Darwin; exe=yq;;
+            *) os=Windows; exe=yq.exe; export CC=gcc; export CXX=g++;;
+          esac
+          [[ $(uname -m) == arm64 || $(uname -m) == aarch64 ]] && arch=arm64 || arch=amd64
+          curl -fsSL "https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_${os}_${arch}${exe#yq}" -o "$RUNNER_TEMP/bin/$exe"
+          chmod +x "$RUNNER_TEMP/bin/$exe"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Build pinned grammar packs
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) export CC=gcc CXX=g++;; esac
+          names=(${{ join(matrix.names, ' ') }})
+          tools/grammars.sh -j 2 install "${names[@]}"
+          args=()
+          for name in "${names[@]}"; do args+=(--grammar "$name"); done
+          mkdir -p "packs/${{ matrix.target }}"
+          crystal run tools/release.cr -- grammar-packs --output "packs/${{ matrix.target }}" --platform "${{ matrix.target }}" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grammar-${{ matrix.os }}-${{ matrix.shard }}
+          path: packs/
+          if-no-files-found: error
+
+  client:
+    needs: [server]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux-x64, linux-arm64, darwin-x64, darwin-arm64, win32-x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: server-${{ matrix.target }}
+          path: server
+          merge-multiple: true
+      - name: Build platform VSIX
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd editors/vscode
+          npm ci
+          npm test
+          binary=../../server/treesitter-lsp-${RELEASE_VERSION#v}-${{ matrix.target }}
+          [[ ${{ matrix.target }} == win32-* ]] && binary=$binary.exe
+          TREESITTER_LSP_BINARY="$binary" npm run package -- --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix-${{ matrix.target }}
+          path: editors/treesitter-lsp-*.vsix
+          if-no-files-found: error
+
+  assemble:
+    needs: [server, grammars, client]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Merge grammar indexes and build universal VSIX
+        run: |
+          set -euo pipefail
+          crystal run tools/release.cr -- merge-packs --input artifacts/packs --output artifacts/grammar-packs.json
+          crystal run tools/release.cr -- server-index --input artifacts --output artifacts/servers.json
+          find artifacts/packs -name "*.tar.gz" -type f -exec cp {} artifacts/ \;
+          rm -rf artifacts/packs
+          cd editors/vscode
+          npm ci
+          npm run package -- --out ../../artifacts/treesitter-lsp-${RELEASE_VERSION#v}-universal.vsix
+      - name: Collect release metadata
+        run: |
+          cp tools/install.sh tools/install.ps1 artifacts/
+          cp editors/vscode/README.md artifacts/VSCODE.md
+          (cd artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        with:
+          name: release-dry-run-${{ inputs.version }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment: marketplace
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish platform packages to VS Marketplace
+        run: |
+          set -euo pipefail
+          cd editors/vscode
+          npm ci
+          prefix=treesitter-lsp-${RELEASE_VERSION#v}-
+          for package in ../../artifacts/treesitter-lsp-*.vsix; do
+            name=$(basename "$package" .vsix)
+            target=${name#"$prefix"}
+            if [[ $target == universal ]]; then
+              npx vsce publish --packagePath "$package" --no-dependencies --oidc
+            else
+              npx vsce publish --packagePath "$package" --target "$target" --no-dependencies --oidc
+            fi
+          done
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          set -euo pipefail
+          cd editors/vscode
+          prefix=treesitter-lsp-${RELEASE_VERSION#v}-
+          for package in ../../artifacts/treesitter-lsp-*.vsix; do
+            name=$(basename "$package" .vsix)
+            target=${name#"$prefix"}
+            if [[ $target == universal ]]; then
+              npx ovsx publish --packagePath "$package" --no-dependencies
+            else
+              npx ovsx publish --packagePath "$package" --target "$target" --no-dependencies
+            fi
+          done

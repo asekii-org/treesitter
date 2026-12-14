@@ -16,6 +16,31 @@ jobs:
       - run: shards install
       - run: crystal spec
 
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --omit=dev
+      - run: npm run package -- --out ../../treesitter-lsp-ci.vsix
+
+  release-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+      - run: crystal build tools/release.cr -o /tmp/treesitter-release
+      - run: /tmp/treesitter-release grammar-matrix 2
+
   man:
     runs-on: ubuntu-latest
     steps:

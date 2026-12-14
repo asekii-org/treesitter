@@ -58,7 +58,7 @@ names get a numeric suffix: `_expression` → `Expression`, `expression` →
 ## Installing grammars
 
 `tools/grammars.yml` is the grammar registry; `tools/grammars.sh` builds its
-entries into `~/.local/lib/libtree-sitter-<name>.so` (found by
+entries into `~/.local/lib` with the platform library name (found by
 `Language.load(name)`) and copies the shard's `languages/<name>/queries/` to
 `${XDG_DATA_HOME:-~/.local/share}/tree-sitter/queries/<name>/`.
 
@@ -72,7 +72,8 @@ tools/grammars.sh -f -j 2 install X   # force rebuild, 2 parallel builds
 tools/grammars.sh -r other.yml list   # another registry
 ```
 
-- Needs Linux, bash 4.3+, git, cc, c++, nm, flock, sha1sum and mikefarah/yq v4 (the
+- Needs Linux, macOS or Windows with bash 4.3+, git, `CC`/`CXX` (default `cc`/`c++`),
+  nm, sha1sum or shasum and mikefarah/yq v4 (flock is used when available; the
   Python `yq` is rejected); `generate: true` entries also need `npx` and `npm`
   (`tree-sitter-*` packages a `grammar.js` requires are installed first,
   without install scripts). Grammars compile without ccache.
@@ -129,8 +130,9 @@ tools/grammars.sh -r other.yml list   # another registry
 - Offsets are UTF-8 byte offsets. A `Point` is a zero-based row and a byte
   column, not a character column.
 - `Language.load(name)` searches `Language.directories` for
-  `libtree-sitter-<name>.so` and `<name>.so`; dashes in *name* become
-  underscores in the entry symbol. ABI must be 13 to 15.
+  `libtree-sitter-<name>.so`/`<name>.so` on Linux, `.dylib` plus legacy `.so`
+  names on macOS, and `tree-sitter-<name>.dll`/`<name>.dll` on Windows; dashes
+  in *name* become underscores in the entry symbol. ABI must be 13 to 15.
 - `Tree#edit` must describe a change that already happened to the text,
   with bytes and points, before the tree goes back to `Parser#parse` as the
   old tree. Nodes of a tree go stale when it is edited.
@@ -220,7 +222,12 @@ tools/grammars.sh -r other.yml list   # another registry
 ```sh
 shards build --release treesitter-lsp   # bin/treesitter-lsp
 treesitter-lsp [--stdio] [-q|--queries DIR]... [-v|--version] [-h|--help]
+treesitter-lsp grammar list [--available] [--json]
+treesitter-lsp grammar install NAME... [--index URL] [--force]
+treesitter-lsp grammar update [NAME...] [--index URL]
 ```
+
+The release server installs verified, platform-specific grammar/query archives from `grammar-packs.json` in its matching GitHub release; `TREESITTER_LSP_GRAMMAR_INDEX` overrides the index. Installs validate server compatibility, ABI, byte size and SHA-256, include query-inheritance dependencies and replace managed files atomically. `tools/release.cr` builds/merges pack and server indexes; `.github/workflows/release.yml` publishes standalone archives and VSIX files. `tools/install.sh` and `tools/install.ps1` install the standalone server.
 
 `TreeSitter::LSP::Server.new(input, output, query_directories)` answers LSP over a pair of IOs; `#run` returns 0
 after a `shutdown` request, else 1. Features come from installed queries, not language code; the feature table and

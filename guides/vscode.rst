@@ -7,13 +7,22 @@ VSCodium / VS Code
 Installing
 ----------
 
-``editors/vscode`` is a client extension that starts the server for every
-file:
+Install **Tree-sitter LSP** (``shpeckman.treesitter-lsp``) from the Visual
+Studio Marketplace in VS Code or Open VSX in VSCodium. Platform packages
+include ``treesitter-lsp``; the universal package downloads the matching
+server from the extension's release, verifies its SHA-256 digest and caches it in
+the extension's global storage. No compiler, Crystal or Node.js installation
+is needed.
 
-.. code-block:: sh
+Run **Tree-sitter LSP: Install Grammar** and select one or more languages.
+Required injection grammars install automatically. Grammar archives and their
+queries are verified against the release index before atomically replacing an
+earlier installation. **Tree-sitter LSP: Update Installed Grammars** updates
+them. The server restarts after either command.
 
-   cd editors/vscode && npm install && npx vsce package
-   codium --install-extension treesitter-lsp-0.3.0.vsix
+The command **Tree-sitter LSP: Restart Server** restarts the server after a
+manual configuration change. Its log is in the **Tree-sitter LSP** output
+channel. A missing grammar notification offers the installation command.
 
 Settings
 --------
@@ -25,7 +34,9 @@ Settings
    * - Setting
      - Meaning
    * - ``treesitterLsp.path``
-     - the executable (default ``treesitter-lsp``)
+     - optional executable override; empty uses the bundled or verified downloaded server
+   * - ``treesitterLsp.serverIndex``
+     - optional HTTPS server release index for a mirror; empty uses the extension's matching release
    * - ``treesitterLsp.queryDirectories``
      - directories searched for query files before the installed ones
    * - ``treesitterLsp.diagnostics``
@@ -34,7 +45,9 @@ Settings
    * - ``treesitterLsp.languages``
      - language ids to handle; empty for every file
 
-The command *Tree-sitter LSP: Restart Server* restarts the server.
+``treesitter-lsp --version`` prints the server version, supported grammar ABI
+and pack compatibility. The client accepts servers in the same release train;
+an incompatible universal download is rejected before it is run.
 
 Extension API
 -------------
@@ -54,6 +67,23 @@ Lines and columns are zero-based UTF-16 positions. ``semanticTokens`` returns
 ``undefined`` while no server runs or when ``treesitterLsp.languages`` excludes
 the document. The Crystal doc comment extension (``shpeckman.crystal-doc``)
 uses it.
+
+Source package
+--------------
+
+Marketplace installation is preferred. To build a package from a checkout:
+
+.. code-block:: sh
+
+   shards build --release treesitter-lsp
+   cd editors/vscode
+   npm ci
+   TREESITTER_LSP_BINARY=../../bin/treesitter-lsp npm run package -- --target linux-x64
+
+Use the target appropriate for the editor: ``linux-x64``, ``linux-arm64``,
+``darwin-x64``, ``darwin-arm64``, ``win32-x64`` or ``win32-arm64``. The binary
+is staged in ``bin/`` and the extension is bundled with esbuild. ``npm test``
+runs download, checksum and compatibility unit tests.
 
 Integration checks
 ------------------

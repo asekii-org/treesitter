@@ -3,7 +3,7 @@
 #
 # Installs the tree-sitter grammars listed in tools/grammars.yml (including those kept in the
 # shard's languages/ directory), or found in local grammar directories: builds each one into
-# ~/.local/lib/libtree-sitter-<name>.so and copies its queries from the shard's
+# ~/.local/lib and copies its queries from the shard's
 # languages/<name>/queries/ into ${XDG_DATA_HOME:-~/.local/share}/tree-sitter/queries/<name>/.
 # Also caches grammar sources and regenerates languages/*/queries/ from the query sources.
 set -euo pipefail
@@ -52,9 +52,26 @@ die() {
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 registry=$script_dir/grammars.yml
 # A large parser.c needs up to 3 GiB to compile, so the default stays within available memory.
-parallel=$(awk -v cpus="$(nproc)" '/^MemAvailable:/ {
-  jobs = int($2 / (3 * 1024 * 1024)); print (jobs < 1 ? 1 : jobs > cpus ? cpus : jobs)
-}' /proc/meminfo)
+cpus=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf '2\n')
+if [[ -r /proc/meminfo ]]; then
+  parallel=$(awk -v cpus="$cpus" '/^MemAvailable:/ {
+    jobs = int($2 / (3 * 1024 * 1024)); print (jobs < 1 ? 1 : jobs > cpus ? cpus : jobs)
+  }' /proc/meminfo)
+else
+  parallel=$((cpus < 2 ? cpus : 2))
+fi
+case $(uname -s) in
+Darwin) lib_suffix=dylib; shared_flag=-dynamiclib ;;
+MINGW* | MSYS* | CYGWIN*) lib_suffix=dll; shared_flag=-shared ;;
+*) lib_suffix=so; shared_flag=-shared ;;
+esac
+library_name() {
+  if [[ $lib_suffix == dll ]]; then
+    printf 'tree-sitter-%s.dll\n' "$1"
+  else
+    printf 'libtree-sitter-%s.%s\n' "$1" "$lib_suffix"
+  fi
+}
 force=false
 command=
 
@@ -107,9 +124,15 @@ done
 [[ $command == install || ${#directories[@]} -eq 0 ]] || die "$command takes entry names, not directories"
 [[ $command != sync || ${#names[@]} -eq 0 ]] || die "sync takes no arguments"
 
-for tool in yq git cc c++ nm flock tar sha1sum; do
+for tool in yq git nm tar; do
   command -v "$tool" >/dev/null || die "$tool is required"
 done
+command -v "${CC:-cc}" >/dev/null || die "${CC:-cc} is required"
+command -v "${CXX:-c++}" >/dev/null || die "${CXX:-c++} is required"
+command -v sha1sum >/dev/null || command -v shasum >/dev/null || die "sha1sum or shasum is required"
+sha1() {
+  if command -v sha1sum >/dev/null; then sha1sum "$@"; else shasum -a 1 "$@"; fi
+}
 yq --version 2>&1 | grep -q mikefarah || die "yq must be mikefarah/yq v4 (https://github.com/mikefarah/yq)"
 [[ -f $registry ]] || die "registry $registry not found"
 registry_dir=$(cd "$(dirname "$registry")" && pwd)
@@ -197,7 +220,7 @@ done
 digest() {
   local directory=$1
   if compgen -G "$directory/*.scm" >/dev/null; then
-    (cd "$directory" && sha1sum -- *.scm) | sha1sum | cut -c1-12
+    (cd "$directory" && sha1 -- *.scm) | sha1 | cut -c1-12
   else
     printf '%s\n' -
   fi
@@ -208,8 +231,8 @@ digest() {
 grammar_revision() {
   local name=$1
   if [[ ${in_shard[$name]} == true ]]; then
-    (cd "$languages_dir/$name" && find grammar.js src -type f -print0 2>/dev/null | sort -z | xargs -0 sha1sum) |
-      sha1sum | cut -c1-12
+    (cd "$languages_dir/$name" && find grammar.js src -type f -print 2>/dev/null | LC_ALL=C sort |
+      while IFS= read -r path; do sha1 "$path"; done) | sha1 | cut -c1-12
   else
     printf '%s\n' "${revision[$name]:--}"
   fi
@@ -229,7 +252,7 @@ current() {
   local name=$1
   [[ ! -v grammar_dir[$name] ]] || return 1
   [[ $(installed_state "$name") == "$(wanted_state "$name")" ]] || return 1
-  [[ -z ${url[$name]} && ${in_shard[$name]} != true || -f $lib_dir/libtree-sitter-$name.so ]]
+  [[ -z ${url[$name]} && ${in_shard[$name]} != true || -f $lib_dir/$(library_name "$name") ]]
 }
 
 # list -----------------------------------------------------------------------------------------
@@ -269,7 +292,7 @@ cache() {
   local repo_url=$1 rev=$2 git_dir
   git_dir=$cache_dir/git/$(printf '%s' "$repo_url" | sed 's|^[a-z]*://||; s|[^A-Za-z0-9._-]|_|g')
   (
-    flock 9
+    if command -v flock >/dev/null; then flock 9; fi
     [[ -d $git_dir ]] || git init -q --bare "$git_dir"
     git --git-dir="$git_dir" rev-parse -q --verify "refs/pins/$rev^{commit}" >/dev/null && exit 0
     if git --git-dir="$git_dir" fetch -q --depth 1 "$repo_url" "$rev"; then
@@ -303,7 +326,8 @@ install_queries() {
 # Compiles the grammar *name* in *directory* (holding src/parser.c) and installs its library. The
 # objects go to the work directory, so *directory* stays unchanged.
 compile() {
-  local name=$1 directory=$2 objects=$work/obj/$1 linker=cc file
+  local name=$1 directory=$2 objects=$work/obj/$1 file
+  local c_compiler=${CC:-cc} cxx_compiler=${CXX:-c++} linker=${CC:-cc}
   local -a built=()
   # ccache would preprocess parser.c (over 100 MB for some grammars) into a temporary file many
   # times its size, so it is bypassed.
@@ -312,20 +336,22 @@ compile() {
   mkdir -p "$objects"
   for file in parser.c scanner.c; do
     [[ -f $directory/src/$file ]] || continue
-    cc -c -O2 -fPIC -std=gnu11 -Wno-error=implicit-function-declaration -I"$directory/src" "$directory/src/$file" -o "$objects/$file.o"
+    "$c_compiler" -c -O2 -fPIC -std=gnu11 -Wno-error=implicit-function-declaration -I"$directory/src" "$directory/src/$file" -o "$objects/$file.o"
     built+=("$objects/$file.o")
   done
   if [[ -f $directory/src/scanner.cc ]]; then
-    c++ -c -O2 -fPIC -I"$directory/src" "$directory/src/scanner.cc" -o "$objects/scanner.cc.o"
+    "$cxx_compiler" -c -O2 -fPIC -I"$directory/src" "$directory/src/scanner.cc" -o "$objects/scanner.cc.o"
     built+=("$objects/scanner.cc.o")
-    linker=c++
+    linker=$cxx_compiler
   fi
-  "$linker" -shared "${built[@]}" -o "$objects/grammar.so"
-  grep -qw "tree_sitter_$name" <(nm -D --defined-only "$objects/grammar.so") ||
+  local library
+  library=$(library_name "$name")
+  "$linker" "$shared_flag" "${built[@]}" -o "$objects/$library"
+  grep -qw "tree_sitter_$name" <(nm -D --defined-only "$objects/$library" 2>/dev/null || nm -g --defined-only "$objects/$library") ||
     die "$name: library does not define tree_sitter_$name"
 
-  install -m 755 "$objects/grammar.so" "$lib_dir/.libtree-sitter-$name.so.$$"
-  mv -f "$lib_dir/.libtree-sitter-$name.so.$$" "$lib_dir/libtree-sitter-$name.so"
+  install -m 755 "$objects/$library" "$lib_dir/.$library.$$"
+  mv -f "$lib_dir/.$library.$$" "$lib_dir/$library"
 }
 
 # Installs, in the current directory, the tree-sitter-* packages that grammar.js requires (such as
