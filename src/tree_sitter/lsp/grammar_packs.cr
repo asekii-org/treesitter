@@ -232,7 +232,11 @@ module TreeSitter::LSP
           library = File.join(staging, library_filename(name))
           raise Error.new("grammar #{name} pack has no library") if has_library && !File.file?(library)
           queries = File.join(staging, "queries")
-          raise Error.new("grammar #{name} pack has no queries directory") unless Dir.exists?(queries)
+          unless Dir.exists?(queries)
+            # tar keeps no empty directory: a grammar without queries ships none
+            raise Error.new("grammar #{name} pack has no queries directory") unless artifact.queries.empty?
+            Dir.mkdir(queries)
+          end
           Dir.mkdir_p(@library_directory) if has_library
           Dir.mkdir_p(File.dirname(query_path(name)))
           Dir.mkdir_p(backup)

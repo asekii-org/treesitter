@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- Grammars without queries install.
+
 ## 0.7.2
 
 - The bundled server finds the system CA certificates for grammar downloads on more Linux distributions.

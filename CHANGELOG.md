@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- Grammar packs without queries install.
+
 ## 0.7.2
 
 - Grammar downloads find the system CA certificates on distributions other than Debian and Ubuntu, and report TLS failures instead of crashing.
