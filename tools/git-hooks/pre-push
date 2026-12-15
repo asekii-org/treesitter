@@ -11,7 +11,14 @@ while read -r local_ref local_sha _ _; do
     { echo "pre-push: $tag is not HEAD; run tools/release-local.sh on it yourself" >&2; continue; }
   log=${XDG_STATE_HOME:-$HOME/.local/state}/treesitter/release-local-$tag.log
   mkdir -p "$(dirname "$log")"
-  (cd "$root" && setsid nohup tools/release-local.sh -w >"$log" 2>&1 </dev/null &)
+  # Close every inherited descriptor (git's pipes) so the push does not wait for the build.
+  (
+    for fd in /proc/self/fd/*; do
+      n=${fd##*/}
+      ((n > 2)) && eval "exec $n>&-"
+    done
+    cd "$root" && exec setsid nohup tools/release-local.sh -w
+  ) </dev/null >"$log" 2>&1 &
   echo "pre-push: building linux-x64 grammar packs for $tag in the background; log: $log" >&2
 done
 exit 0

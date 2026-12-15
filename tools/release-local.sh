@@ -10,6 +10,7 @@
 #
 # Needs gh (authenticated), jq, crystal and the tools/grammars.sh requirements.
 set -euo pipefail
+shopt -s nullglob
 
 platform=linux-x64
 jobs=()
