@@ -105,7 +105,7 @@ jobs:
           case "$(uname -s)" in
             Linux) os=Linux; exe=yq;;
             Darwin) os=Darwin; exe=yq;;
-            *) os=Windows; exe=yq.exe; export CC=gcc; export CXX=g++;;
+            *) os=Windows; exe=yq.exe;;
           esac
           [[ $(uname -m) == arm64 || $(uname -m) == aarch64 ]] && arch=arm64 || arch=amd64
           curl -fsSL "https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_${os}_${arch}${exe#yq}" -o "$RUNNER_TEMP/bin/$exe"
@@ -115,9 +115,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) export CC=gcc CXX=g++;; esac
+          compilers=()
+          case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) compilers=(CC=gcc CXX=g++);; esac
           names=(${{ join(matrix.names, ' ') }})
-          tools/grammars.sh -j 2 install "${names[@]}"
+          env "${compilers[@]}" tools/grammars.sh -j 2 install "${names[@]}"
           args=()
           for name in "${names[@]}"; do args+=(--grammar "$name"); done
           mkdir -p "packs/${{ matrix.target }}"
