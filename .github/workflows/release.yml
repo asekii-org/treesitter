@@ -177,10 +177,12 @@ jobs:
       - name: Merge grammar indexes and build universal VSIX
         run: |
           set -euo pipefail
-          crystal run tools/release.cr -- merge-packs --input artifacts/packs --output artifacts/grammar-packs.json
+          # upload-artifact strips packs/, so platform directories land in artifacts/
+          crystal run tools/release.cr -- merge-packs --input artifacts --output artifacts/grammar-packs.json
           crystal run tools/release.cr -- server-index --input artifacts --output artifacts/servers.json
-          find artifacts/packs -name "*.tar.gz" -type f -exec cp {} artifacts/ \;
-          rm -rf artifacts/packs
+          find artifacts -mindepth 2 -name "*.tar.gz" -type f -exec mv {} artifacts/ \;
+          find artifacts -mindepth 2 -name "grammar-packs-*.json" -type f -delete
+          find artifacts -mindepth 1 -type d -empty -delete
           cd editors/vscode
           npm ci
           npm run package -- --out ../../artifacts/treesitter-lsp-${RELEASE_VERSION#v}-universal.vsix

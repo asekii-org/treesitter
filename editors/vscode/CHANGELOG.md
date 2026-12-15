@@ -2,7 +2,7 @@
 
 ## 0.7.0
 
-- Publish platform-specific and universal VS Code/VSCodium packages.
-- Bundle the language server and provide verified universal-package downloads.
-- Add grammar pack installation and update commands with SHA-256 verification.
-- Publish standalone server archives and checksums for other editor clients.
+- Publish Linux x64 and arm64 packages and a universal package on Open VSX and GitHub Releases.
+- Bundle the language server in platform packages; the universal package downloads it and verifies its SHA-256 digest.
+- Add **Install Grammar** and **Update Installed Grammars** commands for verified grammar packs, and offer installation when a grammar is missing.
+- Add **Restart Server** and the **Tree-sitter LSP** output channel.

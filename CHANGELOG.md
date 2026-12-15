@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.7.0
+
+### Added
+
+- `treesitter-lsp grammar list|install|update`: installs prebuilt grammar and query packs from the matching GitHub release, verified by size and SHA-256, with dependencies and atomic replacement.
+- `treesitter/grammarMissing` notification when a document has no installed grammar.
+- `TREESITTER_LSP_LIBDIR`, `TREESITTER_LSP_QUERYDIR`, `TREESITTER_LSP_STATEDIR` and `TREESITTER_LSP_GRAMMAR_INDEX` overrides.
+- `treesitter-lsp --version` reports the grammar ABI range and pack compatibility.
+- Standalone server archives, `install.sh`, `SHA256SUMS`, `servers.json` and `grammar-packs.json` on GitHub releases.
+- VS Code/VSCodium extension on Open VSX: platform packages bundle the server, the universal package downloads a verified one; **Install Grammar** and **Update Installed Grammars** commands.
+- `Language.load` finds `.dylib` and `.dll` grammars; `tools/grammars.sh` builds on macOS and Windows.
+
+### Notes
+
+- Release packages cover Linux x64 and arm64 only for now; other systems build from source.
