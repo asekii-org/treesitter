@@ -17,7 +17,6 @@ on:
 
 permissions:
   contents: write
-  id-token: write
 
 env:
   RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', inputs.version) }}
@@ -198,9 +197,8 @@ jobs:
           files: artifacts/*
           generate_release_notes: true
       - uses: actions/upload-artifact@v4
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         with:
-          name: release-dry-run-${{ inputs.version }}
+          name: release-${{ env.RELEASE_VERSION }}
           path: artifacts/*
           if-no-files-found: error
 
@@ -218,8 +216,8 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v4
         with:
+          name: release-${{ env.RELEASE_VERSION }}
           path: artifacts
-          merge-multiple: true
       - name: Publish to Open VSX
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
@@ -228,13 +226,6 @@ jobs:
           cd editors/vscode
           npm ci
           npx ovsx verify-pat shpeckman || npx ovsx create-namespace shpeckman
-          prefix=treesitter-lsp-${RELEASE_VERSION#v}-
           for package in ../../artifacts/treesitter-lsp-*.vsix; do
-            name=$(basename "$package" .vsix)
-            target=${name#"$prefix"}
-            if [[ $target == universal ]]; then
-              npx ovsx publish --packagePath "$package" --no-dependencies
-            else
-              npx ovsx publish --packagePath "$package" --target "$target" --no-dependencies
-            fi
+            npx ovsx publish --packagePath "$package" --no-dependencies --skip-duplicate
           done

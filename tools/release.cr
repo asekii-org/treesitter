@@ -95,6 +95,7 @@ module TreeSitterRelease
     registry["grammars"].as_h.keys.map(&.as_s).sort.each_with_index { |name, index| groups[index % shards] << name }
     platforms = [
       {os: "ubuntu-latest", target: "linux-x64"},
+      {os: "ubuntu-24.04-arm", target: "linux-arm64"},
       {os: "macos-15-intel", target: "darwin-x64"},
       {os: "macos-15", target: "darwin-arm64"},
       {os: "windows-latest", target: "win32-x64"},

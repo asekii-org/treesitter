@@ -60,11 +60,21 @@ if [[ -r /proc/meminfo ]]; then
 else
   parallel=$((cpus < 2 ? cpus : 2))
 fi
+link_flags=()
 case $(uname -s) in
 Darwin) lib_suffix=dylib; shared_flag=-dynamiclib ;;
-MINGW* | MSYS* | CYGWIN*) lib_suffix=dll; shared_flag=-shared ;;
+MINGW* | MSYS* | CYGWIN*) lib_suffix=dll; shared_flag=-shared; link_flags=(-static-libgcc -static-libstdc++ -static) ;;
 *) lib_suffix=so; shared_flag=-shared ;;
 esac
+# Prints the exported symbol names of the shared library *file*.
+exports() {
+  if [[ $lib_suffix == dll ]]; then
+    objdump -p "$1" | awk '/\[Ordinal\/Name Pointer\] Table/ {table = 1; next} table && NF == 0 {exit} table {print $NF}'
+  else
+    { nm -D --defined-only "$1" 2>/dev/null || nm -g --defined-only "$1"; } | awk '{print $NF}'
+  fi
+}
+
 library_name() {
   if [[ $lib_suffix == dll ]]; then
     printf 'tree-sitter-%s.dll\n' "$1"
@@ -292,7 +302,12 @@ cache() {
   local repo_url=$1 rev=$2 git_dir
   git_dir=$cache_dir/git/$(printf '%s' "$repo_url" | sed 's|^[a-z]*://||; s|[^A-Za-z0-9._-]|_|g')
   (
-    if command -v flock >/dev/null; then flock 9; fi
+    if command -v flock >/dev/null; then
+      flock 9
+    else
+      until mkdir "$git_dir.lockdir" 2>/dev/null; do sleep 1; done
+      trap 'rmdir "$git_dir.lockdir"' EXIT
+    fi
     [[ -d $git_dir ]] || git init -q --bare "$git_dir"
     git --git-dir="$git_dir" rev-parse -q --verify "refs/pins/$rev^{commit}" >/dev/null && exit 0
     if git --git-dir="$git_dir" fetch -q --depth 1 "$repo_url" "$rev"; then
@@ -310,7 +325,7 @@ extract() {
   local repo_url=$1 rev=$2 into=$3 paths=("${@:4}") git_dir
   git_dir=$(cache "$repo_url" "$rev")
   mkdir -p "$into"
-  git --git-dir="$git_dir" archive --format=tar "refs/pins/$rev" -- "${paths[@]}" | tar -x -C "$into"
+  git --git-dir="$git_dir" archive --format=tar "refs/pins/$rev" -- "${paths[@]}" | tar -x --exclude=node_gyp_bins -C "$into"
 }
 
 # Replaces the installed queries of *name* with the .scm files in *from*.
@@ -346,9 +361,12 @@ compile() {
   fi
   local library
   library=$(library_name "$name")
-  "$linker" "$shared_flag" "${built[@]}" -o "$objects/$library"
-  grep -Eq "[[:space:]]_?tree_sitter_${name}$" <(nm -D --defined-only "$objects/$library" 2>/dev/null || nm -g --defined-only "$objects/$library") ||
+  "$linker" "$shared_flag" "${built[@]}" "${link_flags[@]}" -o "$objects/$library"
+  exports "$objects/$library" | grep -Eq "^_?tree_sitter_${name}$" ||
     die "$name: library does not define tree_sitter_$name"
+  if [[ $lib_suffix == dll ]] && objdump -p "$objects/$library" | grep -Eiq "DLL Name: (libstdc\+\+|libgcc_s|libwinpthread)"; then
+    die "$name: library depends on the MinGW runtime"
+  fi
 
   install -m 755 "$objects/$library" "$lib_dir/.$library.$$"
   mv -f "$lib_dir/.$library.$$" "$lib_dir/$library"
