@@ -1,6 +1,7 @@
 # Builds release indexes and deterministic grammar archives.
 require "json"
 require "yaml"
+require "compress/gzip"
 require "digest/sha256"
 require "file_utils"
 require "option_parser"
@@ -187,9 +188,7 @@ module TreeSitterRelease
       }.to_json + "\n")
       filename = "tree-sitter-#{name}-#{platform}.tar.gz"
       destination = File.join(output, filename)
-      files = Dir.glob(File.join(stage, "**", "*"), match: File::MatchOptions.glob_default | File::MatchOptions::DotFiles).select { |path| File.file?(path) }.map { |path| Path[path].relative_to(stage).to_s }.sort
-      args = ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "-czf", destination, "-C", stage] + files
-      run("tar", args)
+      write_archive(destination, stage)
       FileUtils.rm_rf(stage)
       bytes = File.read(destination).to_slice
       url = "#{REPOSITORY}/releases/download/v#{release}/#{filename}"
@@ -250,6 +249,62 @@ module TreeSitterRelease
       digest << File.basename(path) << "\0" << File.read(path) << "\0"
     end
     digest.hexfinal
+  end
+
+  # Writes ustar directly so GNU tar is not needed on release runners.
+  private def self.write_archive(destination, stage)
+    temporary = "#{destination}.tmp-#{Process.pid}"
+    paths = Dir.glob(File.join(stage, "**", "*"), match: File::MatchOptions.glob_default | File::MatchOptions::DotFiles).select { |path| File.file?(path) }.sort_by do |path|
+      Path[path].relative_to(stage).to_s
+    end
+    begin
+      File.open(temporary, "w") do |file|
+        Compress::Gzip::Writer.open(file) do |gzip|
+          gzip.header.modification_time = Time.unix(0)
+          paths.each { |path| write_tar_entry(gzip, path, Path[path].relative_to(stage).to_s.gsub('\\', '/')) }
+          gzip.write(Bytes.new(1024))
+        end
+      end
+      FileUtils.rm_f(destination)
+      File.rename(temporary, destination)
+    ensure
+      FileUtils.rm_f(temporary)
+    end
+  end
+
+  private def self.write_tar_entry(output, path, name)
+    raise ArgumentError.new("archive path is too long: #{name}") if name.bytesize > 100
+    size = File.size(path)
+    header = Bytes.new(512)
+    tar_string(header, 0, name)
+    tar_octal(header, 100, 8, 0o644)
+    tar_octal(header, 108, 8, 0)
+    tar_octal(header, 116, 8, 0)
+    tar_octal(header, 124, 12, size)
+    tar_octal(header, 136, 12, 0)
+    header[148, 8].fill(' '.ord.to_u8)
+    header[156] = '0'.ord.to_u8
+    tar_string(header, 257, "ustar")
+    tar_string(header, 263, "00")
+    checksum = header.sum(0_u32)
+    tar_string(header, 148, checksum.to_s(8).rjust(6, '0'))
+    header[154] = 0_u8
+    header[155] = ' '.ord.to_u8
+    output.write(header)
+    File.open(path) { |input| IO.copy(input, output) }
+    padding = (512 - size % 512) % 512
+    output.write(Bytes.new(padding)) if padding > 0
+  end
+
+  private def self.tar_string(header, offset, value)
+    value.to_slice.copy_to(header + offset)
+  end
+
+  private def self.tar_octal(header, offset, length, value)
+    text = value.to_s(8).rjust(length - 1, '0')
+    raise ArgumentError.new("tar value does not fit") if text.bytesize >= length
+    tar_string(header, offset, text)
+    header[offset + length - 1] = 0_u8
   end
 
   private def self.capture(command, args)
