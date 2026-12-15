@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.1
+
+- Lua: renames and highlights reach assignments inside loops; `local x = x` is no longer flagged.
+
+## 0.9.0
+
+- Crystal: renames and highlights reach assignments inside blocks.
+
+## 0.8.3
+
+- No extension changes (release tooling).
+
+## 0.8.2
+
+- No extension changes (release tooling).
+
+## 0.8.1
+
+- Richer Crystal and Lua support: diagnostics, folds, injections, locals and indents.
+- 0.8.0 was never released; 0.8.1 contains its changes.
+
 ## 0.7.5
 
 - Fix activation with `vscode-languageclient` 12 by using a log output channel.

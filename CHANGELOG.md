@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.1
+
+- Lua locals: an assignment without `local` reuses the variable an enclosing scope declared, so renames and highlights reach assignments inside loops; `local x` without a value declares `x`.
+- Lua diagnostics: `local x = x` (caching a global) is no longer reported as a self-assignment.
+
+## 0.9.0
+
+- `Locals`: the `existing` definition placement (`(#set! definition.var.scope existing)`) assigns to a name an enclosing scope defined earlier, else defines it in the enclosing scope.
+- Crystal locals: assignments and `+=` inside blocks reuse the variable of the enclosing method.
+
+## 0.8.3
+
+- Release tooling: the pre-push hook no longer holds the push open, and a release without changed grammars uploads no packs.
+
+## 0.8.2
+
+- Release tooling: a pre-push hook (`tools/git-hooks`) builds the linux-x64 grammar packs when a release tag is pushed; the release workflow waits for them.
+
+## 0.8.1
+
+- Crystal queries: highlights in Neovim capture names; new locals, folds, indents, diagnostics and injections (doc comments, regexes, commands, heredocs); tags for enum members and typed fields.
+- Lua queries: more highlights, folds and tags; new diagnostics.
+- `Highlighter` accepts `@local.definition.<kind>` captures.
+- The release workflow sets the VS Code extension's version from the tag.
+- 0.8.0 was tagged but never released; 0.8.1 contains its changes.
+
 ## 0.7.5
 
 - Fix VS Code extension activation with `vscode-languageclient` 12 by using a log output channel.
