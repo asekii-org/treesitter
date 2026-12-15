@@ -32,9 +32,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: crystal-lang/install-crystal@v1
-        with:
-          crystal: 1.22
+      - name: Install Crystal 1.22.3
+        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
+        run: |
+          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
+          mkdir -p "$RUNNER_TEMP/crystal"
+          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
+            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
+          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
       - name: Install Linux build tools
         if: startsWith(matrix.target, 'linux-')
         run: sudo apt-get update && sudo apt-get install -y patchelf libssl-dev libpcre2-dev libxml2-dev libyaml-dev zlib1g-dev libgc-dev libevent-dev libgmp-dev
@@ -62,9 +67,14 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
-      - uses: crystal-lang/install-crystal@v1
-        with:
-          crystal: 1.22
+      - name: Install Crystal 1.22.3
+        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
+        run: |
+          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
+          mkdir -p "$RUNNER_TEMP/crystal"
+          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
+            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
+          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
       - name: Validate release version
         run: |
           set -euo pipefail
@@ -99,9 +109,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: crystal-lang/install-crystal@v1
-        with:
-          crystal: 1.22
+      - name: Install Crystal 1.22.3
+        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
+        run: |
+          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
+          mkdir -p "$RUNNER_TEMP/crystal"
+          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
+            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
+          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -182,9 +197,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: crystal-lang/install-crystal@v1
-        with:
-          crystal: 1.22
+      - name: Install Crystal 1.22.3
+        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
+        run: |
+          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
+          mkdir -p "$RUNNER_TEMP/crystal"
+          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
+            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
+          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
