@@ -42,9 +42,10 @@ grammar and queries are installed gets diagnostics, semantic tokens, folding, do
 definitions and references across files, hovers, call hierarchy, highlights and renames, selection ranges and
 indentation, with no per-language code.
 
-Install **Tree-sitter LSP** (`shpeckman.treesitter-lsp`) from the Visual Studio Marketplace or Open VSX in VS
-Code/VSCodium. Platform packages include the server. Run **Tree-sitter LSP: Install Grammar** to install verified
-grammar and query packs; no compiler, Crystal or Node.js installation is needed. See the
+Install **Tree-sitter LSP** (`shpeckman.treesitter-lsp`) from Open VSX in VSCodium. In VS Code, download the
+platform `.vsix` from the [latest release](https://github.com/asekii-org/treesitter/releases/latest) and choose
+**Install from VSIX**. Platform packages include the server. Run **Tree-sitter LSP: Install Grammar** to install
+verified grammar and query packs; no compiler, Crystal or Node.js installation is needed. See the
 [editor guide](guides/vscode.rst).
 
 For Claude Code and pi, install the standalone server on Linux or macOS:

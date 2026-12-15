@@ -4,7 +4,7 @@ Tree-sitter syntax highlighting, document symbols, definitions, references, rena
 
 ## Install
 
-Install **Tree-sitter LSP** by **shpeckman** from the Visual Studio Marketplace or Open VSX, then restart the editor. Open a source file and use **Tree-sitter LSP: Install Grammar** when prompted, or run that command from the Command Palette.
+Install **Tree-sitter LSP** by **shpeckman** from Open VSX, or download a platform `.vsix` from [GitHub Releases](https://github.com/asekii-org/treesitter/releases/latest) and choose **Install from VSIX**. Restart the editor, open a source file and use **Tree-sitter LSP: Install Grammar** when prompted, or run that command from the Command Palette.
 
 The universal package downloads the matching server from the project's release index and verifies its SHA-256 digest and caches it in the extension's global storage. Platform packages already contain the server. Grammar packs are likewise verified before installation and include their query files.
 

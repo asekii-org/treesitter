@@ -10,14 +10,9 @@ attaches every archive and index to the GitHub release.
 One-time publication setup
 --------------------------
 
-* Create the ``shpeckman`` publisher and ``treesitter-lsp`` extension on both
-  marketplaces if they do not exist.
-* In the Visual Studio Marketplace publisher's **Trusted Publishing** page,
-  create a policy with repository owner ``asekii-org``, repository
-  ``treesitter``, workflow ``release.yml`` and environment ``marketplace``.
-  The ``publish`` job has ``id-token: write`` and calls ``vsce publish
-  --oidc``; no Azure PAT is stored. For a private repository, run the workflow
-  within 48 hours to activate the new policy permanently.
+* Publication targets Open VSX and GitHub Releases. Microsoft Marketplace
+  publication is intentionally not configured; VS Code users install the
+  released ``.vsix`` directly.
 * Create the ``marketplace`` GitHub environment and restrict it to release
   tags if approval is desired.
 * Create an Open VSX access token for the namespace owner and store it as

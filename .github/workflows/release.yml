@@ -210,7 +210,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     environment: marketplace
     steps:
       - uses: actions/checkout@v4
@@ -221,27 +220,13 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - name: Publish platform packages to VS Marketplace
-        run: |
-          set -euo pipefail
-          cd editors/vscode
-          npm ci
-          prefix=treesitter-lsp-${RELEASE_VERSION#v}-
-          for package in ../../artifacts/treesitter-lsp-*.vsix; do
-            name=$(basename "$package" .vsix)
-            target=${name#"$prefix"}
-            if [[ $target == universal ]]; then
-              npx vsce publish --packagePath "$package" --no-dependencies --oidc
-            else
-              npx vsce publish --packagePath "$package" --target "$target" --no-dependencies --oidc
-            fi
-          done
       - name: Publish to Open VSX
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
           set -euo pipefail
           cd editors/vscode
+          npm ci
           npx ovsx verify-pat shpeckman || npx ovsx create-namespace shpeckman
           prefix=treesitter-lsp-${RELEASE_VERSION#v}-
           for package in ../../artifacts/treesitter-lsp-*.vsix; do

@@ -7,9 +7,10 @@ VSCodium / VS Code
 Installing
 ----------
 
-Install **Tree-sitter LSP** (``shpeckman.treesitter-lsp``) from the Visual
-Studio Marketplace in VS Code or Open VSX in VSCodium. Platform packages
-include ``treesitter-lsp``; the universal package downloads the matching
+Install **Tree-sitter LSP** (``shpeckman.treesitter-lsp``) from Open VSX in
+VSCodium. In VS Code, download the platform ``.vsix`` from `GitHub Releases
+<https://github.com/asekii-org/treesitter/releases/latest>`_ and choose
+**Install from VSIX**. Platform packages include ``treesitter-lsp``; the universal package downloads the matching
 server from the extension's release, verifies its SHA-256 digest and caches it in
 the extension's global storage. No compiler, Crystal or Node.js installation
 is needed.
@@ -71,7 +72,7 @@ uses it.
 Source package
 --------------
 
-Marketplace installation is preferred. To build a package from a checkout:
+Open VSX or release installation is preferred. To build a package from a checkout:
 
 .. code-block:: sh
 

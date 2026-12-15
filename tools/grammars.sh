@@ -347,7 +347,7 @@ compile() {
   local library
   library=$(library_name "$name")
   "$linker" "$shared_flag" "${built[@]}" -o "$objects/$library"
-  grep -qw "tree_sitter_$name" <(nm -D --defined-only "$objects/$library" 2>/dev/null || nm -g --defined-only "$objects/$library") ||
+  grep -Eq "[[:space:]]_?tree_sitter_${name}$" <(nm -D --defined-only "$objects/$library" 2>/dev/null || nm -g --defined-only "$objects/$library") ||
     die "$name: library does not define tree_sitter_$name"
 
   install -m 755 "$objects/$library" "$lib_dir/.$library.$$"
