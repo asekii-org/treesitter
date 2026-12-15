@@ -20,10 +20,10 @@ One-time publication setup
   within 48 hours to activate the new policy permanently.
 * Create the ``marketplace`` GitHub environment and restrict it to release
   tags if approval is desired.
-* Create an Open VSX access token for the namespace owner, create the
-  ``shpeckman`` namespace with ``ovsx create-namespace shpeckman`` and store
-  the token as the ``OVSX_PAT`` secret in that environment. Open VSX does not
-  use GitHub OIDC.
+* Create an Open VSX access token for the namespace owner and store it as
+  the ``OVSX_PAT`` secret in that environment. The workflow creates the
+  ``shpeckman`` namespace when it does not exist. Open VSX does not use GitHub
+  OIDC.
 * Run the workflow manually once without publication to validate the complete
   artifact set before the first tag publication.
 

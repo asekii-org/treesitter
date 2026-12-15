@@ -242,6 +242,7 @@ jobs:
         run: |
           set -euo pipefail
           cd editors/vscode
+          npx ovsx verify-pat shpeckman || npx ovsx create-namespace shpeckman
           prefix=treesitter-lsp-${RELEASE_VERSION#v}-
           for package in ../../artifacts/treesitter-lsp-*.vsix; do
             name=$(basename "$package" .vsix)
