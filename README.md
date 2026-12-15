@@ -85,7 +85,15 @@ the installed ones. For development, `shards build --release treesitter-lsp` bui
 `tools/grammars.sh install [NAME...]` builds grammars from their pinned sources. Every release also provides standalone
 archives, platform VSIX files and SHA-256 checksums.
 
-As a library:
+`require "treesitter/grammar_packs"` installs the same packs from Crystal:
+
+```crystal
+installer = TreeSitter::GrammarPacks::Installer.new
+installer.install(["json"]).each { |status| puts "#{status.name}: #{status.status}" } # json: Current
+installer.list(available: true)
+```
+
+The server as a library:
 
 ```crystal
 require "treesitter/lsp"

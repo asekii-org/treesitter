@@ -35,7 +35,8 @@ language gets the features whose queries it has installed.
    * - ``documentHighlight``
      - ``locals.scm``: the definition as a write, uses as reads
    * - ``prepareRename``, ``rename``
-     - ``locals.scm`` (same document, only names with a definition)
+     - ``locals.scm`` within a document, ``tags.scm`` names across files
+       (only names with a definition)
    * - ``selectionRange``
      - the syntax tree
    * - ``onTypeFormatting`` (after newline)

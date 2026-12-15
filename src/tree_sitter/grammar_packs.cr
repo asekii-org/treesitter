@@ -1,4 +1,4 @@
-# src/tree_sitter/lsp/grammar_packs.cr
+# src/tree_sitter/grammar_packs.cr
 
 require "compress/gzip"
 require "digest/sha256"
@@ -8,23 +8,59 @@ require "json"
 require "semantic_version"
 require "uri"
 
-module TreeSitter::LSP
-  # :nodoc:
-  # Installs release grammar packs. The CLI and editor integrations share this implementation.
+module TreeSitter
+  # Installs prebuilt grammars and their queries from the grammar packs of a treesitter release: each pack is
+  # verified by size and SHA-256, brings its dependencies and replaces the installed files atomically.
+  #
+  # ```
+  # require "treesitter/grammar_packs"
+  #
+  # installer = TreeSitter::GrammarPacks::Installer.new
+  # installer.install(["json"]).each { |status| puts "#{status.name}: #{status.status}" }
+  # TreeSitter::Language.load("json")
+  # ```
   module GrammarPacks
-    SCHEMA        = 1
+    # Raised when a release index or a pack cannot be read, does not match this version or platform, or fails
+    # verification.
+    class Error < TreeSitter::Error
+    end
+
+    # The state of a grammar in `Status#status`.
+    enum State
+      # Installed by an installer; with `Installer#list(available: true)`, current or update are reported instead.
+      Installed
+      # Recorded by an installer but its library or queries are missing.
+      Broken
+      # A grammar library not installed by an installer.
+      Unmanaged
+      # In the release index for this platform, not installed.
+      Available
+      # Installed at the revision of the release index.
+      Current
+      # Installed at another revision than the release index.
+      Update
+      # In the release index, without a pack for this platform.
+      Unavailable
+    end
+
+    # :nodoc:
+    SCHEMA = 1
+    # :nodoc:
     COMPATIBILITY = begin
-      parts = VERSION.split('.')
+      parts = TreeSitter::VERSION.split('.')
       ">=#{parts[0]}.#{parts[1]}.0 <#{parts[0]}.#{parts[1].to_i + 1}.0"
     end
-    DEFAULT_INDEX = "https://github.com/asekii-org/treesitter/releases/download/v#{VERSION}/grammar-packs.json"
+    # :nodoc:
+    DEFAULT_INDEX = "https://github.com/asekii-org/treesitter/releases/download/v#{TreeSitter::VERSION}/grammar-packs.json"
 
+    # :nodoc:
     class Compatibility
       include JSON::Serializable
       property minimum : String
       property maximum : String
     end
 
+    # :nodoc:
     class Artifact
       include JSON::Serializable
       property url : String
@@ -34,6 +70,7 @@ module TreeSitter::LSP
       property queries : Array(String) = [] of String
     end
 
+    # :nodoc:
     class Entry
       include JSON::Serializable
       property revision : String
@@ -42,6 +79,7 @@ module TreeSitter::LSP
       property platforms : Hash(String, Artifact) = Hash(String, Artifact).new
     end
 
+    # :nodoc:
     class Index
       include JSON::Serializable
       property schema : Int32
@@ -50,16 +88,17 @@ module TreeSitter::LSP
 
       def validate! : Nil
         raise Error.new("unsupported grammar index schema #{schema}; expected #{SCHEMA}") unless schema == SCHEMA
-        version = SemanticVersion.parse(VERSION)
+        version = SemanticVersion.parse(TreeSitter::VERSION)
         minimum = SemanticVersion.parse(server.minimum)
         maximum = SemanticVersion.parse(server.maximum)
         unless minimum <= version < maximum
-          raise Error.new("grammar index supports servers #{COMPATIBILITY}; this is #{VERSION}")
+          raise Error.new("grammar index supports servers #{COMPATIBILITY}; this is #{TreeSitter::VERSION}")
         end
       end
     end
 
-    class State
+    # What an installer recorded about an installed grammar.
+    private class Receipt
       include JSON::Serializable
       property name : String
       property revision : String
@@ -71,19 +110,24 @@ module TreeSitter::LSP
       end
     end
 
+    # A grammar with its state, installed revision, release index revision, platform and dependencies.
     class Status
       include JSON::Serializable
-      property name : String
-      property status : String
-      property installed : String?
-      property revision : String?
-      property platform : String?
-      property dependencies : Array(String)
+      getter name : String
+      getter status : State
+      # The installed revision.
+      getter installed : String?
+      # The revision in the release index.
+      getter revision : String?
+      getter platform : String?
+      getter dependencies : Array(String)
 
+      # :nodoc:
       def initialize(@name, @status, @installed = nil, @revision = nil, @platform = nil, @dependencies = [] of String)
       end
     end
 
+    # Returns the platform name of the packs this build installs: `linux-x64`, `linux-arm64`, `darwin-arm64`, ...
     def self.platform : String
       os = {% if flag?(:darwin) %}
              "darwin"
@@ -102,13 +146,20 @@ module TreeSitter::LSP
       "#{os}-#{arch}"
     end
 
+    # Returns the URL of the release index: `TREESITTER_LSP_GRAMMAR_INDEX`, else the index of this version's release.
     def self.default_index : String
       ENV["TREESITTER_LSP_GRAMMAR_INDEX"]? || DEFAULT_INDEX
     end
 
+    # Lists, installs and updates the grammar packs of one release index.
     class Installer
       getter platform : String
 
+      # Creates an installer reading *index_url* (a URL, `file://` URL or path) that installs libraries into
+      # *library_directory*, queries into *query_directory* and its records into *state_directory*. The
+      # directories default to `TREESITTER_LSP_LIBDIR`, `TREESITTER_LSP_QUERYDIR` and `TREESITTER_LSP_STATEDIR`,
+      # else the first `Language.directories`, the first `Queries.directories` and
+      # `$XDG_STATE_HOME/treesitter-lsp/grammars`.
       def initialize(@index_url : String = GrammarPacks.default_index,
                      @library_directory : String = ENV["TREESITTER_LSP_LIBDIR"]? || Language.directories.first,
                      @query_directory : String = ENV["TREESITTER_LSP_QUERYDIR"]? || Queries.directories.first,
@@ -116,15 +167,17 @@ module TreeSitter::LSP
                      @platform : String = GrammarPacks.platform)
       end
 
+      # :nodoc:
       def index : Index
         parsed = Index.from_json(String.new(fetch(@index_url)))
         parsed.validate!
         parsed
       end
 
+      # Returns the installed grammars: those an installer recorded, then unmanaged grammar libraries.
       def installed : Array(Status)
         states = Dir.glob(File.join(@state_directory, "*.json")).sort.compact_map do |path|
-          State.from_json(File.read(path)) rescue nil
+          Receipt.from_json(File.read(path)) rescue nil
         end
         names = states.map(&.name)
         Dir.glob(File.join(@library_directory, "*tree-sitter-*")).each do |path|
@@ -135,11 +188,13 @@ module TreeSitter::LSP
         end
         states.map do |state|
           present = (!state.library || File.file?(library_path(state.name))) && Dir.exists?(query_path(state.name))
-          status = present ? "installed" : "broken"
+          status = present ? State::Installed : State::Broken
           Status.new(state.name, status, state.revision, platform: state.platform)
-        end + (names - states.map(&.name)).sort.map { |name| Status.new(name, "unmanaged") }
+        end + (names - states.map(&.name)).sort.map { |name| Status.new(name, :unmanaged) }
       end
 
+      # Returns the installed grammars, or with *available* every grammar of the release index compared with the
+      # installed ones.
       def list(available : Bool = false) : Array(Status)
         return installed unless available
         remote = index
@@ -149,22 +204,24 @@ module TreeSitter::LSP
           current = local[name]?
           status = if artifact = entry.platforms[@platform]?
                      if current.nil?
-                       "available"
-                     elsif current.status == "broken"
-                       "broken"
+                       State::Available
+                     elsif current.status.broken?
+                       State::Broken
                      elsif current.installed == entry.revision
-                       "current"
+                       State::Current
                      else
-                       "update"
+                       State::Update
                      end
                    else
-                     current ? "installed" : "unavailable"
+                     current ? State::Installed : State::Unavailable
                    end
           Status.new(name, status, current.try(&.installed), entry.revision,
             artifact.try { @platform }, entry.dependencies)
         end
       end
 
+      # Installs the grammars *names* and their dependencies, also those already current with *force*; returns
+      # their statuses.
       def install(names : Array(String), force : Bool = false) : Array(Status)
         remote = index
         done = Set(String).new
@@ -172,8 +229,8 @@ module TreeSitter::LSP
         list(true).select { |status| names.includes?(status.name) }
       end
 
-      # Installs every grammar the release provides for this platform, continuing past
-      # failures; yields each failing grammar's name and error.
+      # Installs every grammar the release provides for this platform, continuing past failures; yields each
+      # failing grammar's name and error.
       def install_all(force : Bool = false, & : String, Error | IO::Error ->) : Array(Status)
         remote = index
         names = remote.grammars.compact_map { |name, entry| name if entry.platforms.has_key?(@platform) }.sort
@@ -196,9 +253,10 @@ module TreeSitter::LSP
         statuses
       end
 
+      # Updates the grammars *names*, or every installed one, to the release index revisions.
       def update(names : Array(String) = [] of String) : Array(Status)
         remote = index
-        selected = names.empty? ? installed.select(&.status.in?("installed", "broken")).map(&.name) : names
+        selected = names.empty? ? installed.select(&.status.in?(State::Installed, State::Broken)).map(&.name) : names
         selected.each do |name|
           raise Error.new("unknown installed grammar #{name}") unless installed.any? { |status| status.name == name }
         end
@@ -213,7 +271,7 @@ module TreeSitter::LSP
         entry = remote.grammars[name]? || raise Error.new("grammar #{name} is not in the release index")
         entry.dependencies.each { |dependency| install_one(dependency, remote, false, done) }
         current = installed.find { |status| status.name == name }
-        if !force && current && current.installed == entry.revision && current.status != "broken"
+        if !force && current && current.installed == entry.revision && current.status != State::Broken
           done << name
           return
         end
@@ -266,7 +324,7 @@ module TreeSitter::LSP
           begin
             FileUtils.mv(library, installed_library) if has_library
             FileUtils.mv(queries, installed_queries)
-            state = State.new(name, entry.revision, @platform, artifact.sha256, has_library)
+            state = Receipt.new(name, entry.revision, @platform, artifact.sha256, has_library)
             temporary_state = File.join(@state_directory, ".#{name}.json-#{Process.pid}")
             File.write(temporary_state, state.to_json)
             File.rename(temporary_state, state_path(name))

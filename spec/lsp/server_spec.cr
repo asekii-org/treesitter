@@ -183,6 +183,8 @@ describe TreeSitter::LSP::Server do
         request("callHierarchy/outgoingCalls", {item: {name: "\"add\"", kind: 12, uri: lib_uri,
                                                        range: {start: {line: 2, character: 2}, end: {line: 2, character: 14}},
                                                        selectionRange: {start: {line: 2, character: 2}, end: {line: 2, character: 7}}}}),
+        request("textDocument/prepareRename", at),
+        request("textDocument/rename", at.merge({newName: %("plus")})),
       ], [CALLS])
       capabilities = result(replies, 1)["capabilities"]
       capabilities["hoverProvider"].should be_true
@@ -201,6 +203,11 @@ describe TreeSitter::LSP::Server do
       outgoing = result(replies, 8).as_a
       outgoing.map { |call| {call["to"]["name"].as_s, call["to"]["range"]["start"]["line"].as_i,
                              call["fromRanges"][0]["start"]["character"].as_i} }.should eq([{"\"sub\"", 3, 9}])
+      result(replies, 9)["start"].should eq(JSON.parse(%({"line": 0, "character": 9})))
+      changes = result(replies, 10)["changes"].as_h
+      changes.keys.should eq([main_uri, lib_uri])
+      changes[main_uri].as_a.map(&.["range"]["start"]["character"].as_i).should eq([9, 22])
+      changes[lib_uri].as_a.map(&.["newText"].as_s).should eq([%("plus")])
     ensure
       FileUtils.rm_rf(root)
     end

@@ -102,9 +102,9 @@ module TreeSitter::LSP
         when "textDocument/documentHighlight"
           with_document(json, params, empty: true) { |document| Features.document_highlights(json, document, params) }
         when "textDocument/prepareRename"
-          with_document(json, params) { |document| Features.prepare_rename(json, document, params) }
+          with_document(json, params) { |document| @workspace.prepare_rename(json, document, params) }
         when "textDocument/rename"
-          with_document(json, params) { |document| Features.rename(json, document, params) }
+          with_document(json, params) { |document| @workspace.rename(json, document, params) }
         when "textDocument/selectionRange"
           with_document(json, params, empty: true) { |document| Features.selection_ranges(json, document, params) }
         when "textDocument/onTypeFormatting"

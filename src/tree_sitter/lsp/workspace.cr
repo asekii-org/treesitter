@@ -55,6 +55,40 @@ module TreeSitter::LSP
       end
     end
 
+    # Writes the range of the name at the position of *params* when it can be renamed (`Index#rename_range`), else
+    # `null`.
+    def prepare_rename(json : JSON::Builder, document : Document, params : JSON::Any) : Nil
+      entry = sync(document) || return json.null
+      range = @index.rename_range(entry, document.text.byte(params["position"])) || return json.null
+      document.text.write_range(json, range.begin, range.end)
+    end
+
+    # Writes the workspace edit renaming the name at the position of *params* in every file (`Index#rename`), or
+    # `null` when it has no definition.
+    def rename(json : JSON::Builder, document : Document, params : JSON::Any) : Nil
+      entry = sync(document) || return json.null
+      edits = @index.rename(entry, document.text.byte(params["position"]), params["newName"].as_s) ||
+              return json.null
+      json.object do
+        json.field("changes") do
+          json.object do
+            edits.each do |owner, changes|
+              json.field(uri(owner)) do
+                json.array do
+                  changes.each do |edit|
+                    json.object do
+                      json.field("range") { range(json, owner, edit.range) }
+                      json.field "newText", edit.text
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+
     # Writes the hover of the name at the position of *params* (`Index#hover`) as Markdown, or `null`.
     def hover(json : JSON::Builder, document : Document, params : JSON::Any) : Nil
       entry = sync(document) || return json.null

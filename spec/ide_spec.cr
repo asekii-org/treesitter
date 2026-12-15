@@ -95,6 +95,14 @@ describe TreeSitter::Locals do
     locals.definitions(locals.symbol(27).not_nil!).map(&.node.start_byte).should eq([27, 1, 11, 38])
   end
 
+  it "renames every occurrence of a defined name" do
+    locals = TreeSitter::Locals.new(query, ide_tree(text).root, text)
+    locals.rename(locals.symbol(7).not_nil!, %("v")).should eq([
+      TreeSitter::TextEdit.new(1...4, %("v")), TreeSitter::TextEdit.new(6...9, %("v")),
+    ])
+    locals.rename(locals.symbol(43).not_nil!, %("v")).should be_nil
+  end
+
   it "lists every definition in text order" do
     locals = TreeSitter::Locals.new(query, ide_tree(text).root, text)
     locals.definitions.map(&.node.start_byte).should eq([1, 11, 17, 27, 38])
@@ -267,10 +275,10 @@ describe "TreeSitter::Indents.reindent" do
   it "returns the edit that fixes a row's indentation" do
     text = %({\n"a": [\n 1\n  ]\n}\n)
     root = ide_tree(text).root
-    TreeSitter::Indents.reindent(query, root, text, 1, width: 2).should eq({2...2, "  "})
-    TreeSitter::Indents.reindent(query, root, text, 2, width: 2).should eq({9...10, "    "})
+    TreeSitter::Indents.reindent(query, root, text, 1, width: 2).should eq(TreeSitter::TextEdit.new(2...2, "  "))
+    TreeSitter::Indents.reindent(query, root, text, 2, width: 2).should eq(TreeSitter::TextEdit.new(9...10, "    "))
     TreeSitter::Indents.reindent(query, root, text, 3, width: 2).should be_nil
-    TreeSitter::Indents.reindent(query, root, text, 2, width: 4, tabstop: 4, spaces: false).should eq({9...10, "\t\t"})
+    TreeSitter::Indents.reindent(query, root, text, 2, width: 4, tabstop: 4, spaces: false).should eq(TreeSitter::TextEdit.new(9...10, "\t\t"))
   end
 end
 
@@ -312,6 +320,16 @@ describe TreeSitter::Index do
       outgoing = index.outgoing_calls(library, library.tags.find!(&.definition?).range)
       outgoing.map { |call| {call.entry.path, call.tag.try(&.name), call.ranges} }
         .should eq([{library.path, %("sub"), [34...39]}])
+
+      index.rename_range(entry, 10).should eq(9...14)
+      renamed = index.rename(entry, 10, %("plus")).not_nil!
+      renamed.map { |owner, edits| {owner.path, edits.map(&.range)} }.should eq([
+        {main, [9...14, 22...27]}, {library.path, [27...32]},
+      ])
+      renamed.each_value { |edits| edits.map(&.text).uniq.should eq([%("plus")]) }
+      index.rename_range(entry, 2).should eq(1...7)
+      index.rename_range(entry, 0).should be_nil
+      index.rename(entry, 0, "x").should be_nil
 
       library.point(34).should eq(TreeSitter::Point.new(2, 9))
       library.line(1).should eq("  // Adds two numbers.")

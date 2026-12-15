@@ -22,7 +22,8 @@ top of parsing and queries:
   ``#definition(node)`` the ``Definition`` (node, name, kind) it names in the
   innermost enclosing scope that defines it, ``#references(node)`` every
   occurrence resolving to that definition (definitions of one name in one
-  scope count as one), ``#definitions(node)`` the names
+  scope count as one), ``#rename(node, name)`` the ``TextEdit`` list renaming
+  them (``nil`` without a definition), ``#definitions(node)`` the names
   visible there, innermost first, and ``#definitions`` every definition in
   text order. Captures ``@local.scope``, ``@local.definition[.kind]``,
   ``@local.reference`` (or the legacy ``@scope``, ``@definition.*``,
@@ -41,8 +42,8 @@ top of parsing and queries:
   splitting a string; it does not copy *lines*. ``#display_column(row,
   byte)`` places Helix ``@align`` anchors; override it to measure wide
   characters. ``Indents.reindent(query, root, text, row, convention:, width:,
-  tabstop:, spaces: true)`` returns the edit that fixes a row: the byte range
-  of its leading blanks and the blanks to put there, or ``nil``.
+  tabstop:, spaces: true)`` returns the ``TextEdit`` (byte range, text) that
+  fixes a row's leading blanks, or ``nil``.
 - ``TreeSitter::Diagnostics.collect(root, source, query = nil,
   syntax_errors: :error, limit: 100)`` returns ``Diagnostic`` records (byte
   range, ``Diagnostic::Severity``, message): one per missing node and per
@@ -74,7 +75,10 @@ top of parsing and queries:
   hierarchy from ``@reference.call`` tags (``Index::Call``: entry, definition
   or ``nil`` for file level, called name ranges). ``#symbols(query)``
   searches definitions by characters in order, ignoring case. Results are
-  capped at 500. ``Entry#point(byte)`` and ``#line(row)`` convert offsets.
+  capped at 500. ``#rename(entry, byte, name)`` returns the ``TextEdit``
+  lists, by entry, renaming every occurrence ``#references`` finds (not
+  capped; ``nil`` without a definition); ``#rename_range(entry, byte)`` the
+  range of a renamable name. ``Entry#point(byte)`` and ``#line(row)`` convert offsets.
 
 .. code-block:: crystal
 

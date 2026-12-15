@@ -107,37 +107,6 @@ module TreeSitter::LSP
       end
     end
 
-    # Writes the range of the local symbol at the position of *params* when it has a definition, else `null`.
-    def self.prepare_rename(json : JSON::Builder, document : Document, params : JSON::Any) : Nil
-      locals, node = symbol(document, params) || return json.null
-      return json.null unless locals.definition(node)
-      document.text.write_range(json, node.start_byte, node.end_byte)
-    end
-
-    # Writes the workspace edit renaming every occurrence of the local symbol at the position of *params*, or
-    # `null` when it has no definition.
-    def self.rename(json : JSON::Builder, document : Document, params : JSON::Any) : Nil
-      locals, node = symbol(document, params) || return json.null
-      return json.null unless locals.definition(node)
-      name = params["newName"].as_s
-      json.object do
-        json.field("changes") do
-          json.object do
-            json.field(document.uri) do
-              json.array do
-                locals.references(node).each do |found|
-                  json.object do
-                    json.field("range") { document.text.write_range(json, found.start_byte, found.end_byte) }
-                    json.field "newText", name
-                  end
-                end
-              end
-            end
-          end
-        end
-      end
-    end
-
     # Writes, for each position of *params*, the chain of node ranges around it, innermost first
     # (`SelectionRanges.at`).
     def self.selection_ranges(json : JSON::Builder, document : Document, params : JSON::Any) : Nil
@@ -174,11 +143,10 @@ module TreeSitter::LSP
       edit = Indents.reindent(query, tree.root, text.string, row, convention: convention, width: tab_size,
         tabstop: tab_size, spaces: spaces)
       return json.null unless edit
-      range, blanks = edit
       json.array do
         json.object do
-          json.field("range") { text.write_range(json, range.begin, range.end) }
-          json.field "newText", blanks
+          json.field("range") { text.write_range(json, edit.range.begin, edit.range.end) }
+          json.field "newText", edit.text
         end
       end
     end

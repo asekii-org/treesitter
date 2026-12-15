@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+- `require "treesitter/grammar_packs"`: the grammar pack installer is public API as `TreeSitter::GrammarPacks` (was the undocumented `TreeSitter::LSP::GrammarPacks`), with `GrammarPacks::Error` and `Status#status` as a `GrammarPacks::State` enum; CLI and JSON output are unchanged.
+- `TreeSitter::VERSION`; `LSP::VERSION` equals it.
+- Rename: `TextEdit`, `Locals#rename`, and `Index#rename`/`#rename_range` across files. The language server renames `tags.scm` names in every file, not only locals in one document.
+- `Indents.reindent` returns a `TextEdit`.
+
 ## 0.10.0
 
 - `treesitter/ide` exposes the language server's features as plain Crystal APIs with byte offsets, for editors that embed them: `Diagnostics.collect` (`Diagnostic`, `Diagnostic::Severity`), `Outline` (document symbols from tags or locals), `SelectionRanges.at`, `Folds.rows(node)` (folds without a query), `Indents.reindent` (the edit that fixes a row's indentation) and `Index` (definitions, references, hover, call hierarchy and symbol search across open documents and the files below root directories).

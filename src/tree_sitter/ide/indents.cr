@@ -164,7 +164,7 @@ module TreeSitter
     # end
     # ```
     def self.reindent(query : Query, root : Node, text : String, row : Int32, *, convention : Convention = :nvim,
-                      width : Int32 = 4, tabstop : Int32 = 8, spaces : Bool = true) : {Range(Int32, Int32), String}?
+                      width : Int32 = 4, tabstop : Int32 = 8, spaces : Bool = true) : TextEdit?
       return if row < 0
       rows = window(root, Math.max(row - 1, 0)..row)
       indent = new(query, root, text, convention: convention, width: width, tabstop: tabstop, rows: rows)
@@ -179,7 +179,7 @@ module TreeSitter
       tab = Math.max(tabstop, 1)
       blanks = spaces ? " " * indent : "\t" * (indent // tab) + " " * (indent % tab)
       return if text.byte_slice(start, current) == blanks
-      {start...(start + current), blanks}
+      TextEdit.new(start...(start + current), blanks)
     end
 
     # Returns the display width of the leading blanks of *line*.

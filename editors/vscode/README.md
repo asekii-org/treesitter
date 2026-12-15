@@ -2,6 +2,8 @@
 
 Tree-sitter syntax highlighting, document symbols, definitions, references, rename, call hierarchy and folding for languages with installed grammars. The extension includes its language server in platform packages; no Crystal, Node.js, compiler or source checkout is needed.
 
+Rename changes a local variable within its file and a `tags.scm` name (a function, class or other definition) in every file of the workspace that uses it; names match by text across files.
+
 ## Install
 
 Install **Tree-sitter LSP** by **shpeckman** from Open VSX, or download a Linux (x64 or arm64) `.vsix` from [GitHub Releases](https://github.com/asekii-org/treesitter/releases/latest) and choose **Install from VSIX**. Restart the editor, open a source file and use **Tree-sitter LSP: Install Grammar** when prompted, or run that command from the Command Palette.

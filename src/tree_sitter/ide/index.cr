@@ -213,7 +213,7 @@ module TreeSitter
     # Returns where the name at *byte* in the open *entry* is defined: its locals definition, else the names of
     # the definitions with its name, *entry*'s first.
     def definitions(entry : Entry, byte : Int32, limit : Int32 = LIMIT) : Array(Location)
-      name, locals, node = target(entry, byte) || return [] of Location
+      name, _, locals, node = target(entry, byte) || return [] of Location
       if locals && node && (local = locals.definition(node))
         return [Location.new(entry, local.node.range)]
       end
@@ -230,7 +230,7 @@ module TreeSitter
         found << Location.new(owner, range) if seen.add?({owner.path, range})
         nil
       end
-      name, locals, node = target(entry, byte) || return found
+      name, _, locals, node = target(entry, byte) || return found
       local = locals.definition(node) if locals && node
       if locals && node
         locals.references(node).each do |occurrence|
@@ -248,10 +248,31 @@ module TreeSitter
       found
     end
 
+    # Returns the range of the name at *byte* in the open *entry* when `#rename` can rename it, else `nil`.
+    def rename_range(entry : Entry, byte : Int32) : Range(Int32, Int32)?
+      name, range, locals, node = target(entry, byte) || return
+      return range if locals && node && locals.definition(node)
+      range unless definitions(name, entry, 1).empty?
+    end
+
+    # Returns the edits that rename the name at *byte* in the open *entry* to *name*, by entry: every occurrence
+    # `#references` finds, without its limit. Returns `nil` when the name has no definition.
+    #
+    # Names match across entries by text, so every definition and reference with the old name is renamed,
+    # whichever scope it belongs to in another file.
+    def rename(entry : Entry, byte : Int32, name : String) : Hash(Entry, Array(TextEdit))?
+      rename_range(entry, byte) || return
+      edits = {} of Entry => Array(TextEdit)
+      references(entry, byte, limit: Int32::MAX).each do |location|
+        (edits[location.entry] ||= [] of TextEdit) << TextEdit.new(location.range, name)
+      end
+      edits
+    end
+
     # Returns the hovers of the name at *byte* in the open *entry*: its locals definition when it is a local name,
     # else each definition with its name, *entry*'s first, at most *limit*.
     def hover(entry : Entry, byte : Int32, limit : Int32 = 5) : Array(Hover)
-      name, locals, node = target(entry, byte) || return [] of Hover
+      name, _, locals, node = target(entry, byte) || return [] of Hover
       if locals && node && (local = locals.definition(node)) && !global?(entry, local.node)
         return [Hover.new(entry.language, entry.line(local.node.start_point.row).strip, nil)]
       end
@@ -263,7 +284,7 @@ module TreeSitter
     # Returns the definitions a call hierarchy starts from at *byte* in the open *entry*: the definition whose name
     # is there, else the definitions with the name there, *entry*'s first.
     def call_targets(entry : Entry, byte : Int32, limit : Int32 = LIMIT) : Array({Entry, Tag})
-      name, _, _ = target(entry, byte) || return [] of {Entry, Tag}
+      name = target(entry, byte).try(&.[0]) || return [] of {Entry, Tag}
       here = entry.tags.find do |tag|
         tag.definition? && tag.name == name && tag.name_range.begin <= byte <= tag.name_range.end
       end
@@ -312,18 +333,20 @@ module TreeSitter
       end
     end
 
-    private def target(entry : Entry, byte : Int32) : {String, Locals?, Node?}?
+    # Returns the name at *byte* in *entry* with its range, and the locals and node resolving it when it is a
+    # locals symbol.
+    private def target(entry : Entry, byte : Int32) : {String, Range(Int32, Int32), Locals?, Node?}?
       tree = entry.tree || return
       if (locals = entry.locals) && (node = locals.symbol(byte))
-        return {entry.text(node.range), locals, node}
+        return {entry.text(node.range), node.range, locals, node}
       end
       if tag = entry.tags.find { |found| found.name_range.begin <= byte <= found.name_range.end }
-        return {tag.name, nil, nil}
+        return {tag.name, tag.name_range, nil, nil}
       end
       node = tree.root.named_descendant(byte, byte) || return
       return unless node.child_count == 0
       name = entry.text(node.range)
-      {name, nil, nil} unless name.empty?
+      {name, node.range, nil, nil} unless name.empty?
     end
 
     # Whether *node*, a locals definition in *entry*, is also a tags definition there, which other files can

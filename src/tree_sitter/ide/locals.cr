@@ -106,6 +106,13 @@ module TreeSitter
       nodes.uniq!.sort_by!(&.start_byte)
     end
 
+    # Returns the edits that rename every occurrence of the name *node* holds (`#references`) to *name*, or `nil`
+    # when the name has no definition.
+    def rename(node : Node, name : String) : Array(TextEdit)?
+      return unless definition(node)
+      references(node).map { |found| TextEdit.new(found.range, name) }
+    end
+
     # Returns every definition in the document, in text order.
     def definitions : Array(Definition)
       @by_node.values.sort_by! { |definition| {definition.node.start_byte, -definition.node.end_byte} }

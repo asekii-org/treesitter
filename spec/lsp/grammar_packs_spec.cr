@@ -4,11 +4,11 @@ require "../../src/lsp"
 private def grammar_pack(directory, name, revision, dependencies = [] of String, tamper = false)
   stage = File.join(directory, "stage-#{name}")
   Dir.mkdir_p(File.join(stage, "queries"))
-  library = TreeSitter::LSP::GrammarPacks.platform.starts_with?("win32-") ? "tree-sitter-#{name}.dll" : TreeSitter::LSP::GrammarPacks.platform.starts_with?("darwin-") ? "libtree-sitter-#{name}.dylib" : "libtree-sitter-#{name}.so"
+  library = TreeSitter::GrammarPacks.platform.starts_with?("win32-") ? "tree-sitter-#{name}.dll" : TreeSitter::GrammarPacks.platform.starts_with?("darwin-") ? "libtree-sitter-#{name}.dylib" : "libtree-sitter-#{name}.so"
   File.write(File.join(stage, library), "grammar #{name}")
   File.write(File.join(stage, "queries", "highlights.scm"), "; #{name}\n")
   File.write(File.join(stage, "manifest.json"), {
-    name: name, revision: revision, platform: TreeSitter::LSP::GrammarPacks.platform,
+    name: name, revision: revision, platform: TreeSitter::GrammarPacks.platform,
     abi: 15, library: true,
   }.to_json)
   archive = File.join(directory, "#{name}.tar.gz")
@@ -21,7 +21,7 @@ private def grammar_pack(directory, name, revision, dependencies = [] of String,
     name => {
       revision: revision, abi: 15, dependencies: dependencies,
       platforms: {
-        TreeSitter::LSP::GrammarPacks.platform => {
+        TreeSitter::GrammarPacks.platform => {
           url: File.basename(archive), sha256: Digest::SHA256.hexdigest(bytes),
           size: bytes.size, lib: library, queries: ["highlights.scm"],
         },
@@ -31,11 +31,11 @@ private def grammar_pack(directory, name, revision, dependencies = [] of String,
 end
 
 private def pack_server_compatibility
-  parts = TreeSitter::LSP::VERSION.split('.')
+  parts = TreeSitter::VERSION.split('.')
   {minimum: "#{parts[0]}.#{parts[1]}.0", maximum: "#{parts[0]}.#{parts[1].to_i + 1}.0"}
 end
 
-describe TreeSitter::LSP::GrammarPacks::Installer do
+describe TreeSitter::GrammarPacks::Installer do
   it "installs dependencies and atomically records verified packs" do
     directory = File.join(Dir.tempdir, "treesitter-packs-#{Random.rand(UInt64)}")
     Dir.mkdir_p(directory)
@@ -46,16 +46,16 @@ describe TreeSitter::LSP::GrammarPacks::Installer do
       File.write(index, {
         schema: 1, server: pack_server_compatibility, grammars: grammars,
       }.to_json)
-      installer = TreeSitter::LSP::GrammarPacks::Installer.new(index,
+      installer = TreeSitter::GrammarPacks::Installer.new(index,
         File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
       statuses = installer.install(["child"])
-      statuses.map(&.status).should eq(["current"])
+      statuses.map(&.status.to_s.underscore).should eq(["current"])
       installer.list.map(&.name).sort.should eq(["base", "child"])
       File.read(File.join(directory, "queries", "base", "highlights.scm")).should contain("base")
       FileUtils.rm_rf(File.join(directory, "queries", "base"))
-      installer.list.find!(&.name.==("base")).status.should eq("broken")
-      installer.install(["base"]).first.status.should eq("current")
-      installer.install(["child"]).first.status.should eq("current")
+      installer.list.find!(&.name.==("base")).status.should eq(TreeSitter::GrammarPacks::State::Broken)
+      installer.install(["base"]).first.status.should eq(TreeSitter::GrammarPacks::State::Current)
+      installer.install(["child"]).first.status.should eq(TreeSitter::GrammarPacks::State::Current)
     ensure
       FileUtils.rm_rf(directory)
     end
@@ -71,9 +71,9 @@ describe TreeSitter::LSP::GrammarPacks::Installer do
       File.write(index, {
         schema: 1, server: pack_server_compatibility, grammars: grammars,
       }.to_json)
-      installer = TreeSitter::LSP::GrammarPacks::Installer.new(index,
+      installer = TreeSitter::GrammarPacks::Installer.new(index,
         File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
-      installer.install_all.map { |status| {status.name, status.status} }.should eq([{"base", "current"}, {"child", "current"}])
+      installer.install_all.map { |status| {status.name, status.status} }.should eq([{"base", TreeSitter::GrammarPacks::State::Current}, {"child", TreeSitter::GrammarPacks::State::Current}])
       output = IO::Memory.new
       error = IO::Memory.new
       TreeSitter::LSP::GrammarCommand.run(["install", "--all", "base", "--index", index], output, error).should eq(1)
@@ -90,12 +90,12 @@ describe TreeSitter::LSP::GrammarPacks::Installer do
       grammars = grammar_pack(directory, "bad", "abc123", tamper: true).merge(grammar_pack(directory, "good", "def456"))
       index = File.join(directory, "index.json")
       File.write(index, {schema: 1, server: pack_server_compatibility, grammars: grammars}.to_json)
-      installer = TreeSitter::LSP::GrammarPacks::Installer.new(index,
+      installer = TreeSitter::GrammarPacks::Installer.new(index,
         File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
       failed = [] of String
       statuses = installer.install_all { |name, _| failed << name }
       failed.should eq(["bad"])
-      statuses.find! { |status| status.name == "good" }.status.should eq("current")
+      statuses.find! { |status| status.name == "good" }.status.should eq(TreeSitter::GrammarPacks::State::Current)
       expect_raises(TreeSitter::Error, /cannot install grammars bad/) { installer.install_all }
       error = IO::Memory.new
       variables = {"TREESITTER_LSP_LIBDIR" => "lib2", "TREESITTER_LSP_QUERYDIR" => "queries2", "TREESITTER_LSP_STATEDIR" => "state2"}
@@ -123,7 +123,7 @@ describe TreeSitter::LSP::GrammarPacks::Installer do
       File.write(index, {
         schema: 1, server: pack_server_compatibility, grammars: grammars,
       }.to_json)
-      installer = TreeSitter::LSP::GrammarPacks::Installer.new(index,
+      installer = TreeSitter::GrammarPacks::Installer.new(index,
         File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
       expect_raises(TreeSitter::Error, /bytes|checksum/i) { installer.install(["bad"]) }
       Dir.exists?(File.join(directory, "queries", "bad")).should be_false

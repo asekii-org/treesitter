@@ -11,7 +11,7 @@ module TreeSitter::LSP
       force = false
       all = false
       help = action.in?("-h", "--help")
-      index_url = GrammarPacks.default_index
+      index_url = TreeSitter::GrammarPacks.default_index
       parser = OptionParser.new do |options|
         options.banner = <<-USAGE
           Usage: treesitter-lsp grammar COMMAND [OPTIONS] [NAME...]
@@ -35,7 +35,7 @@ module TreeSitter::LSP
         output.puts parser
         return 0
       end
-      installer = GrammarPacks::Installer.new(index_url)
+      installer = TreeSitter::GrammarPacks::Installer.new(index_url)
       case action
       when "list"
         raise ArgumentError.new("grammar list takes no names") unless args.empty?
@@ -69,7 +69,7 @@ module TreeSitter::LSP
       else
         output.printf("%-24s %-12s %-12s %s\n", "NAME", "STATUS", "INSTALLED", "REGISTRY")
         statuses.each do |status|
-          output.printf("%-24s %-12s %-12.12s %s\n", status.name, status.status,
+          output.printf("%-24s %-12s %-12.12s %s\n", status.name, status.status.to_s.underscore,
             status.installed || "-", status.revision || "-")
         end
       end

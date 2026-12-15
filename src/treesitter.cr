@@ -25,4 +25,5 @@ require "./tree_sitter/assertion"
 # detection (`LanguageConfiguration`) and query tests (`Assertion`). Offsets are bytes into UTF-8 text; points are
 # rows and byte columns.
 module TreeSitter
+  VERSION = {{ read_file("#{__DIR__}/../shard.yml").lines.find(&.starts_with?("version:")).split(":").last.strip }}
 end

@@ -24,7 +24,7 @@ OptionParser.parse do |parser|
   parser.on("-v", "--version", "Print version and compatibility diagnostics") do
     puts "treesitter-lsp #{TreeSitter::LSP::VERSION}"
     puts "grammar ABI: #{TreeSitter::Language::MIN_ABI}..#{TreeSitter::Language::MAX_ABI}"
-    puts "grammar pack schema: #{TreeSitter::LSP::GrammarPacks::SCHEMA} (#{TreeSitter::LSP::GrammarPacks::COMPATIBILITY})"
+    puts "grammar pack schema: #{TreeSitter::GrammarPacks::SCHEMA} (#{TreeSitter::GrammarPacks::COMPATIBILITY})"
     exit
   end
   parser.on("-h", "--help", "Print this help") do
