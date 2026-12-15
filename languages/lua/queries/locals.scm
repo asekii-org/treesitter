@@ -1,3 +1,6 @@
+; Lua locals for tree-sitter-lua (tree-sitter-grammars/tree-sitter-lua): the nvim-treesitter query, with
+; plain assignments reusing an enclosing declaration and `local x` without a value declaring x.
+
 ; Scopes
 [
   (chunk)
@@ -11,9 +14,23 @@
 ] @local.scope
 
 ; Definitions
-(assignment_statement
+
+; `local x` and `local x = ...` declare a new variable in the current scope
+(variable_declaration
   (variable_list
     (identifier) @local.definition.var))
+
+(variable_declaration
+  (assignment_statement
+    (variable_list
+      (identifier) @local.definition.var)))
+
+; `x = ...` without `local` assigns to a variable an enclosing scope declared, else defines a global
+((assignment_statement
+  (variable_list
+    (identifier) @local.definition.var)) @_assignment
+  (#not-has-parent? @_assignment variable_declaration)
+  (#set! definition.var.scope existing))
 
 (assignment_statement
   (variable_list

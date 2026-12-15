@@ -27,6 +27,8 @@
     .
     value: (identifier) @_right .)) @diagnostic.warning
   (#eq? @_left @_right)
+  ; `local print = print` caches a global in a local
+  (#not-has-parent? @diagnostic.warning variable_declaration)
   (#set! message "Variable assigned to itself"))
 
 ((assignment_statement
