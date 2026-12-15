@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.3
+## 0.7.0
 
 - Publish platform-specific and universal VS Code/VSCodium packages.
 - Bundle the language server and provide verified universal-package downloads.

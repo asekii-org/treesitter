@@ -13,13 +13,17 @@ One-time publication setup
 * Create the ``shpeckman`` publisher and ``treesitter-lsp`` extension on both
   marketplaces if they do not exist.
 * In the Visual Studio Marketplace publisher's **Trusted Publishing** page,
-  create a policy for ``asekii-org/treesitter`` and
-  ``.github/workflows/release.yml``. The ``publish`` job has ``id-token:
-  write`` and calls ``vsce publish --oidc``; no Azure PAT is stored.
+  create a policy with repository owner ``asekii-org``, repository
+  ``treesitter``, workflow ``release.yml`` and environment ``marketplace``.
+  The ``publish`` job has ``id-token: write`` and calls ``vsce publish
+  --oidc``; no Azure PAT is stored. For a private repository, run the workflow
+  within 48 hours to activate the new policy permanently.
 * Create the ``marketplace`` GitHub environment and restrict it to release
   tags if approval is desired.
-* Create an Open VSX access token for the namespace owner and store it as the
-  ``OVSX_PAT`` secret in that environment. Open VSX does not use GitHub OIDC.
+* Create an Open VSX access token for the namespace owner, create the
+  ``shpeckman`` namespace with ``ovsx create-namespace shpeckman`` and store
+  the token as the ``OVSX_PAT`` secret in that environment. Open VSX does not
+  use GitHub OIDC.
 * Run the workflow manually once without publication to validate the complete
   artifact set before the first tag publication.
 

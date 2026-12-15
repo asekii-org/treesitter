@@ -45,7 +45,7 @@ test("downloads a server and its verified runtime libraries", async () => {
     fs.writeFileSync(path.join(directory, "server"), server);
     fs.writeFileSync(path.join(directory, "libtest.dylib"), library);
     const index = path.join(directory, "servers.json");
-    fs.writeFileSync(index, JSON.stringify({ schema: 1, version: "0.6.3", targets: {
+    fs.writeFileSync(index, JSON.stringify({ schema: 1, version: manifest.version, targets: {
       [target()]: { ...artifact("server", server), libraries: [{ name: "libtest.dylib", ...artifact("libtest.dylib", library) }] },
     } }));
     Module._load = function(request, parent, isMain) {
