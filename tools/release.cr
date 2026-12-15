@@ -17,8 +17,10 @@ module TreeSitterRelease
     property size : Int64
     property lib : String?
     property queries : Array(String)
+    # Digest of everything the pack is built from; equal digests allow reusing an earlier release's pack.
+    property source : String?
 
-    def initialize(@url, @sha256, @size, @lib, @queries)
+    def initialize(@url, @sha256, @size, @lib, @queries, @source = nil)
     end
   end
 
@@ -75,12 +77,12 @@ module TreeSitterRelease
     end
   end
 
-  def self.run(command, input, output, version, platform, names)
+  def self.run(command, input, output, version, platform, names, previous = nil)
     case command
     when "grammar-packs"
       pack(input, output, version, platform, names)
     when "merge-packs"
-      merge(input, output, version)
+      merge(input, output, version, previous)
     when "server-index"
       servers(input, output, version)
     else
@@ -184,20 +186,34 @@ module TreeSitterRelease
       File.write(File.join(stage, "manifest.json"), {
         name: name, revision: revision, platform: platform, abi: abi, library: has_library,
       }.to_json + "\n")
+      source = Digest::SHA256.new
+      source << {raw.to_json, registry["cli"]?.to_s, abi, platform, dependencies.sort}.to_json
+      Dir.glob(File.join(stage, "**", "*"), match: File::MatchOptions.glob_default | File::MatchOptions::DotFiles).sort.each do |path|
+        next unless File.file?(path)
+        relative = Path[path].relative_to(stage).to_s
+        next if relative == libpath
+        source << relative << "\0" << File.read(path) << "\0"
+      end
       filename = "tree-sitter-#{name}-#{platform}.tar.gz"
       destination = File.join(output, filename)
       write_archive(destination, stage)
       FileUtils.rm_rf(stage)
       bytes = File.read(destination).to_slice
       url = "#{REPOSITORY}/releases/download/v#{release}/#{filename}"
-      artifact = Artifact.new(url, Digest::SHA256.hexdigest(bytes), bytes.size.to_i64, libpath, queries)
+      artifact = Artifact.new(url, Digest::SHA256.hexdigest(bytes), bytes.size.to_i64, libpath, queries, source.hexfinal)
       result[name] = Entry.new(revision, abi, dependencies.sort, {platform => artifact})
     end
     index = Index.new(1, compatibility(release), release, result)
-    File.write(File.join(output, "grammar-packs-#{platform}.json"), index.to_pretty_json + "\n")
+    # Each matrix job writes its own partial index; equal names would overwrite each other when merged.
+    shard = Digest::SHA256.hexdigest(selected.sort.join("\n"))[0, 12]
+    File.write(File.join(output, "grammar-packs-#{platform}-#{shard}.json"), index.to_pretty_json + "\n")
   end
 
-  private def self.merge(input, output, release)
+  # Merges the partial indexes in *input*. A pack whose source digest and revision equal
+  # those in the *previous* release index keeps that release's asset, and its archive
+  # is deleted so the release does not upload it again.
+  private def self.merge(input, output, release, previous)
+    earlier = previous ? Index.from_json(File.read(previous)).grammars : {} of String => Entry
     grammars = {} of String => Entry
     Dir.glob(File.join(input, "**", "grammar-packs-*.json")).sort.each do |path|
       index = Index.from_json(File.read(path))
@@ -211,6 +227,20 @@ module TreeSitterRelease
       end
     end
     raise ArgumentError.new("no grammar indexes in #{input}") if grammars.empty?
+    archives = Dir.glob(File.join(input, "**", "*.tar.gz")).index_by { |path| File.basename(path) }
+    reused = 0
+    grammars.each do |name, entry|
+      old = earlier[name]?
+      next unless old && old.revision == entry.revision
+      entry.platforms.each do |target, artifact|
+        prior = old.platforms[target]?
+        next unless prior && artifact.source && prior.source == artifact.source
+        entry.platforms[target] = prior
+        archives[File.basename(artifact.url)]?.try { |path| File.delete(path) }
+        reused += 1
+      end
+    end
+    STDERR.puts "reused #{reused} grammar packs from the previous release" if previous
     File.write(output, Index.new(1, compatibility(release), release, grammars).to_pretty_json + "\n")
   end
 
@@ -330,6 +360,7 @@ output = "."
 version = TreeSitterRelease::VERSION
 platform = {% if flag?(:darwin) %} "darwin" {% elsif flag?(:win32) %} "win32" {% else %} "linux" {% end %} + "-" + {% if flag?(:aarch64) %} "arm64" {% else %} "x64" {% end %}
 names = [] of String
+previous = nil.as(String?)
 parser = OptionParser.new do |opts|
   opts.banner = "crystal run tools/release.cr -- [grammar-packs|merge-packs|server-index] [options]"
   opts.on("--input DIR", "Input directory") { |value| input = value }
@@ -337,8 +368,9 @@ parser = OptionParser.new do |opts|
   opts.on("--version VERSION", "Release version") { |value| version = value }
   opts.on("--platform TARGET", "Grammar target") { |value| platform = value }
   opts.on("--grammar NAME", "Grammar to pack (repeatable)") { |value| names << value }
+  opts.on("--previous PATH", "Previous release's grammar-packs.json, whose unchanged packs are reused") { |value| previous = value }
 end
 parser.parse(ARGV)
 command = ARGV.shift if ARGV.first?.try(&.in?("grammar-packs", "merge-packs", "server-index"))
 parser.parse(ARGV)
-TreeSitterRelease.run(command, input, output, version, platform, names)
+TreeSitterRelease.run(command, input, output, version, platform, names, previous)

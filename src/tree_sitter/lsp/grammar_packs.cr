@@ -172,9 +172,28 @@ module TreeSitter::LSP
         list(true).select { |status| names.includes?(status.name) }
       end
 
+      # Installs every grammar the release provides for this platform, continuing past
+      # failures; yields each failing grammar's name and error.
+      def install_all(force : Bool = false, & : String, Error | IO::Error ->) : Array(Status)
+        remote = index
+        names = remote.grammars.compact_map { |name, entry| name if entry.platforms.has_key?(@platform) }.sort
+        done = Set(String).new
+        names.each do |name|
+          install_one(name, remote, force, done)
+        rescue ex : Error | IO::Error
+          yield name, ex
+        end
+        list(true).select { |status| names.includes?(status.name) }
+      end
+
+      # :ditto:
+      #
+      # Raises `Error` naming the failed grammars after installing the others.
       def install_all(force : Bool = false) : Array(Status)
-        names = index.grammars.compact_map { |name, entry| name if entry.platforms.has_key?(@platform) }.sort
-        install(names, force)
+        failed = [] of String
+        statuses = install_all(force) { |name, _| failed << name }
+        raise Error.new("cannot install grammars #{failed.join(", ")}") unless failed.empty?
+        statuses
       end
 
       def update(names : Array(String) = [] of String) : Array(Status)

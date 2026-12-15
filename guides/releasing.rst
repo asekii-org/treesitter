@@ -8,6 +8,14 @@ platform-specific VSIX files and a verified-download universal VSIX. It merges
 ``grammar-packs.json`` and ``servers.json``, generates ``SHA256SUMS`` and
 attaches every archive and index to the GitHub release.
 
+A grammar pack whose sources (registry entry, revision, queries, licenses and
+manifest) match the previous release's keeps that release's asset, so only
+changed packs are uploaded; this keeps a release under GitHub's 1000-asset
+limit. Deleting an earlier release therefore breaks the packs later indexes
+reuse from it. Assets are uploaded one at a time with backoff into a draft
+release that is published once complete; rerunning the job skips assets
+already uploaded.
+
 One-time publication setup
 --------------------------
 

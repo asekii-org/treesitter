@@ -46,7 +46,15 @@ module TreeSitter::LSP
         raise ArgumentError.new("--available applies only to list") if available
         raise ArgumentError.new("grammar install takes NAME grammars or --all, not both") if all && !args.empty?
         raise ArgumentError.new("grammar install needs at least one NAME, or --all") if args.empty? && !all
-        statuses = all ? installer.install_all(force) : installer.install(args, force)
+        if all
+          failed = [] of String
+          statuses = installer.install_all(force) do |name, ex|
+            failed << name
+            error.puts "treesitter-lsp: #{name}: #{ex.message}"
+          end
+        else
+          statuses = installer.install(args, force)
+        end
       when "update"
         raise ArgumentError.new("--available applies only to list") if available
         raise ArgumentError.new("--force applies only to install") if force
@@ -64,6 +72,10 @@ module TreeSitter::LSP
           output.printf("%-24s %-12s %-12.12s %s\n", status.name, status.status,
             status.installed || "-", status.revision || "-")
         end
+      end
+      if failed && !failed.empty?
+        error.puts "treesitter-lsp: #{failed.size} grammar(s) failed: #{failed.join(", ")}"
+        return 1
       end
       0
     rescue ex : ArgumentError | Error | IO::Error

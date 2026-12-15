@@ -83,6 +83,37 @@ describe TreeSitter::LSP::GrammarPacks::Installer do
     end
   end
 
+  it "installs the other grammars when one of --all fails" do
+    directory = File.join(Dir.tempdir, "treesitter-packs-#{Random.rand(UInt64)}")
+    Dir.mkdir_p(directory)
+    begin
+      grammars = grammar_pack(directory, "bad", "abc123", tamper: true).merge(grammar_pack(directory, "good", "def456"))
+      index = File.join(directory, "index.json")
+      File.write(index, {schema: 1, server: pack_server_compatibility, grammars: grammars}.to_json)
+      installer = TreeSitter::LSP::GrammarPacks::Installer.new(index,
+        File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
+      failed = [] of String
+      statuses = installer.install_all { |name, _| failed << name }
+      failed.should eq(["bad"])
+      statuses.find! { |status| status.name == "good" }.status.should eq("current")
+      expect_raises(TreeSitter::Error, /cannot install grammars bad/) { installer.install_all }
+      error = IO::Memory.new
+      variables = {"TREESITTER_LSP_LIBDIR" => "lib2", "TREESITTER_LSP_QUERYDIR" => "queries2", "TREESITTER_LSP_STATEDIR" => "state2"}
+      saved = variables.keys.map { |key| {key, ENV[key]?} }
+      begin
+        variables.each { |key, value| ENV[key] = File.join(directory, value) }
+        TreeSitter::LSP::GrammarCommand.run(["install", "--all", "--index", index], IO::Memory.new, error).should eq(1)
+      ensure
+        saved.each { |key, value| ENV[key] = value }
+      end
+      error.to_s.should contain("bad: ")
+      error.to_s.should contain("1 grammar(s) failed: bad")
+      File.exists?(File.join(directory, "state2", "good.json")).should be_true
+    ensure
+      FileUtils.rm_rf(directory)
+    end
+  end
+
   it "rejects a pack whose digest differs from the index" do
     directory = File.join(Dir.tempdir, "treesitter-packs-#{Random.rand(UInt64)}")
     Dir.mkdir_p(directory)

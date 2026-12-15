@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4
+
+- Install Grammar offers every released grammar; earlier 0.7 releases listed only part of them.
+
 ## 0.7.3
 
 - Grammars without queries install.

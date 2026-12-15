@@ -175,10 +175,20 @@ jobs:
           path: artifacts
           merge-multiple: true
       - name: Merge grammar indexes and build universal VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Packs unchanged since the previous release keep its assets, which keeps the
+          # release under GitHub's asset limit and avoids re-uploading hundreds of files.
+          previous=()
+          tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 20 --json tagName \
+            --jq "[.[].tagName | select(. != \"v${RELEASE_VERSION#v}\")][0] // empty")
+          if [[ -n $tag ]] && gh release download "$tag" --pattern grammar-packs.json --output "$RUNNER_TEMP/previous.json"; then
+            previous=(--previous "$RUNNER_TEMP/previous.json")
+          fi
           # upload-artifact strips packs/, so platform directories land in artifacts/
-          crystal run tools/release.cr -- merge-packs --input artifacts --output artifacts/grammar-packs.json
+          crystal run tools/release.cr -- merge-packs --input artifacts --output artifacts/grammar-packs.json "${previous[@]}"
           crystal run tools/release.cr -- server-index --input artifacts --output artifacts/servers.json
           find artifacts -mindepth 2 -name "*.tar.gz" -type f -exec mv {} artifacts/ \;
           find artifacts -mindepth 2 -name "grammar-packs-*.json" -type f -delete
@@ -191,11 +201,28 @@ jobs:
           cp tools/install.sh tools/install.ps1 artifacts/
           cp editors/vscode/README.md artifacts/VSCODE.md
           (cd artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
-      - uses: softprops/action-gh-release@v2
+      - name: Upload release assets
         if: startsWith(github.ref, 'refs/tags/v')
-        with:
-          files: artifacts/*
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=${GITHUB_REF#refs/tags/}
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --verify-tag --generate-notes --draft
+          # Uploads one asset at a time with backoff: bulk uploads trip GitHub's secondary rate limit.
+          # Assets already present (a rerun) are skipped.
+          present=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          for file in artifacts/*; do
+            name=$(basename "$file")
+            grep -qxF "$name" <<<"$present" && continue
+            for attempt in 1 2 3 4 5 6; do
+              gh release upload "$tag" "$file" --clobber && break
+              [[ $attempt == 6 ]] && exit 1
+              sleep $((attempt * 60))
+            done
+            sleep 1
+          done
+          gh release edit "$tag" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ env.RELEASE_VERSION }}
