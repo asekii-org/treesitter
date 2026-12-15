@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5
+
+- Fix activation with `vscode-languageclient` 12 by using a log output channel.
+
 ## 0.7.4
 
 - Install Grammar offers every released grammar; earlier 0.7 releases listed only part of them.

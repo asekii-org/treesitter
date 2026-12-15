@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5
+
+- Fix VS Code extension activation with `vscode-languageclient` 12 by using a log output channel.
+
 ## 0.7.4
 
 - `grammar-packs.json` lists every released grammar for both Linux platforms; earlier 0.7 indexes held only part of them.

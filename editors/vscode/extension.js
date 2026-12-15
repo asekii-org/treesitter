@@ -139,7 +139,7 @@ async function semanticTokens(document) {
 }
 
 exports.activate = async (context) => {
-  const output = vscode.window.createOutputChannel("Tree-sitter LSP");
+  const output = vscode.window.createOutputChannel("Tree-sitter LSP", { log: true });
   context.subscriptions.push(
     output,
     vscode.commands.registerCommand("treesitterLsp.restart", () => restart(context, output)),
