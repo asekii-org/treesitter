@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bundles non-system runtime libraries next to a built server on macOS or Windows.
+# Bundles non-system runtime libraries next to a built server.
 set -euo pipefail
 binary=${1:?usage: tools/bundle-server.sh path/to/treesitter-lsp}
 directory=$(dirname "$binary")
@@ -53,5 +53,32 @@ MINGW* | MSYS* | CYGWIN*)
     done < <(ldd "$file" | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i}')
   done
   ;;
-*) ;; # Linux release servers are linked statically.
+Linux)
+  command -v patchelf >/dev/null
+  queue=("$binary")
+  seen=()
+  while (("${#queue[@]}")); do
+    file=${queue[0]}
+    queue=("${queue[@]:1}")
+    [[ " ${seen[*]-} " == *" $file "* ]] && continue
+    seen+=("$file")
+    while read -r dependency; do
+      [[ $dependency == /* && -f $dependency ]] || continue
+      base=$(basename "$dependency")
+      case $base in
+      libc.so.* | libm.so.* | libdl.so.* | libpthread.so.* | librt.so.* | libresolv.so.* | libnsl.so.* | ld-linux*) continue ;;
+      esac
+      copied=$directory/$base
+      if [[ ! -f $copied ]]; then
+        cp "$dependency" "$copied"
+        chmod 755 "$copied"
+        queue+=("$copied")
+      fi
+    done < <(ldd "$file" | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i}')
+  done
+  patchelf --set-rpath '$ORIGIN' "$binary"
+  while IFS= read -r library; do
+    patchelf --set-rpath '$ORIGIN' "$library"
+  done < <(find "$directory" -name '*.so*' -type f)
+  ;;
 esac

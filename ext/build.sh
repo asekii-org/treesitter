@@ -16,4 +16,11 @@ if [ ! -f "$object" ] || [ -n "$(find "$source" -type f -newer "$object" | head 
   mv -f "$temporary" "$object"
 fi
 
-printf '%s\n' "$object"
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*)
+  cygpath -w "$object"
+  ;;
+*)
+  printf '%s\n' "$object"
+  ;;
+esac

@@ -94,8 +94,8 @@ module TreeSitterRelease
     registry["grammars"].as_h.keys.map(&.as_s).sort.each_with_index { |name, index| groups[index % shards] << name }
     platforms = [
       {os: "ubuntu-latest", target: "linux-x64"},
-      {os: "macos-13", target: "darwin-x64"},
-      {os: "macos-14", target: "darwin-arm64"},
+      {os: "macos-15-intel", target: "darwin-x64"},
+      {os: "macos-15", target: "darwin-arm64"},
       {os: "windows-latest", target: "win32-x64"},
     ]
     jobs = platforms.flat_map do |platform|
@@ -221,7 +221,7 @@ module TreeSitterRelease
       bytes = File.read(path).to_slice
       filename = File.basename(path)
       library_prefix = path.ends_with?(".exe") ? path[0...-4] : path
-      libraries = (Dir.glob("#{library_prefix}-*.dylib") + Dir.glob("#{library_prefix}-*.dll")).sort.map do |library|
+      libraries = (Dir.glob("#{library_prefix}-*.dylib") + Dir.glob("#{library_prefix}-*.dll") + Dir.glob("#{library_prefix}-*.so*")).sort.map do |library|
         contents = File.read(library).to_slice
         name = File.basename(library)[(File.basename(library_prefix).size + 1)..]
         RuntimeLibrary.new(name, "#{REPOSITORY}/releases/download/v#{release}/#{File.basename(library)}", Digest::SHA256.hexdigest(contents), contents.size.to_i64)

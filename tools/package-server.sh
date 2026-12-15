@@ -24,10 +24,9 @@ cp "$project/ext/tree-sitter/LICENSE" "$stage/treesitter-lsp/TREE-SITTER-LICENSE
 find "$(dirname "$binary")" -maxdepth 1 -type f \( -name '*.dll' -o -name '*.dylib' -o -name '*.so' -o -name '*.so.*' \) -exec cp {} "$stage/treesitter-lsp/bin/" \;
 base=treesitter-lsp-$version-$target
 latest=treesitter-lsp-latest-$target
-for library in "$stage"/treesitter-lsp/bin/*.dylib "$stage"/treesitter-lsp/bin/*.dll; do
-  [[ -f $library ]] || continue
+while IFS= read -r library; do
   cp "$library" "$output/$base-$(basename "$library")"
-done
+done < <(find "$stage/treesitter-lsp/bin" -maxdepth 1 -type f \( -name '*.dylib' -o -name '*.dll' -o -name '*.so' -o -name '*.so.*' \) | LC_ALL=C sort)
 if [[ $target == win32-* ]]; then
   raw=$base.exe
   cp "$binary" "$output/$raw"
