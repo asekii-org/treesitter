@@ -43,6 +43,8 @@ jobs:
         if: startsWith(matrix.target, 'linux-')
         run: sudo apt-get update && sudo apt-get install -y patchelf libssl-dev libpcre2-dev libxml2-dev libyaml-dev zlib1g-dev libgc-dev libevent-dev libgmp-dev
       - run: shards install
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
       - name: Build standalone server
         shell: bash
         run: |
@@ -81,8 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 24
-      matrix:
-        include: ${{ fromJSON(needs.grammar-matrix.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.grammar-matrix.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
