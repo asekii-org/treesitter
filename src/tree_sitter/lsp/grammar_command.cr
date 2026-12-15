@@ -9,6 +9,7 @@ module TreeSitter::LSP
       available = false
       json = false
       force = false
+      all = false
       help = action.in?("-h", "--help")
       index_url = GrammarPacks.default_index
       parser = OptionParser.new do |options|
@@ -17,13 +18,14 @@ module TreeSitter::LSP
 
           Commands:
             list      List installed grammars; --available includes the release index
-            install   Install NAME grammars and their dependencies
+            install   Install NAME grammars and their dependencies, or --all
             update    Update all installed grammars, or only NAME grammars
 
           Options:
           USAGE
         options.on("--available", "Include grammars available in the release index") { available = true }
         options.on("--json", "Write machine-readable JSON") { json = true }
+        options.on("--all", "Install every grammar the release provides for this platform") { all = true }
         options.on("-f", "--force", "Reinstall even when the revision is current") { force = true }
         options.on("--index URL", "Read a different grammar release index") { |url| index_url = url }
         options.on("-h", "--help", "Show this help") { help = true }
@@ -38,14 +40,17 @@ module TreeSitter::LSP
       when "list"
         raise ArgumentError.new("grammar list takes no names") unless args.empty?
         raise ArgumentError.new("--force applies only to install") if force
+        raise ArgumentError.new("--all applies only to install") if all
         statuses = installer.list(available)
       when "install"
-        raise ArgumentError.new("grammar install needs at least one NAME") if args.empty?
         raise ArgumentError.new("--available applies only to list") if available
-        statuses = installer.install(args, force)
+        raise ArgumentError.new("grammar install takes NAME grammars or --all, not both") if all && !args.empty?
+        raise ArgumentError.new("grammar install needs at least one NAME, or --all") if args.empty? && !all
+        statuses = all ? installer.install_all(force) : installer.install(args, force)
       when "update"
         raise ArgumentError.new("--available applies only to list") if available
         raise ArgumentError.new("--force applies only to install") if force
+        raise ArgumentError.new("--all applies only to install") if all
         statuses = installer.update(args)
       else
         raise ArgumentError.new("unknown grammar command #{action.inspect}; expected list, install or update")

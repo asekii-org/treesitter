@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `treesitter-lsp grammar install --all` installs every grammar released for the platform.
+
 ## 0.7.0
 
 ### Added

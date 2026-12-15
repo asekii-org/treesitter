@@ -172,6 +172,11 @@ module TreeSitter::LSP
         list(true).select { |status| names.includes?(status.name) }
       end
 
+      def install_all(force : Bool = false) : Array(Status)
+        names = index.grammars.compact_map { |name, entry| name if entry.platforms.has_key?(@platform) }.sort
+        install(names, force)
+      end
+
       def update(names : Array(String) = [] of String) : Array(Status)
         remote = index
         selected = names.empty? ? installed.select(&.status.in?("installed", "broken")).map(&.name) : names

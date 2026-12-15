@@ -223,7 +223,7 @@ tools/grammars.sh -r other.yml list   # another registry
 shards build --release treesitter-lsp   # bin/treesitter-lsp
 treesitter-lsp [--stdio] [-q|--queries DIR]... [-v|--version] [-h|--help]
 treesitter-lsp grammar list [--available] [--json]
-treesitter-lsp grammar install NAME... [--index URL] [--force]
+treesitter-lsp grammar install (NAME... | --all) [--index URL] [--force]
 treesitter-lsp grammar update [NAME...] [--index URL]
 ```
 

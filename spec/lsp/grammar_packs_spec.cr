@@ -61,6 +61,28 @@ describe TreeSitter::LSP::GrammarPacks::Installer do
     end
   end
 
+  it "installs every grammar of the index" do
+    directory = File.join(Dir.tempdir, "treesitter-packs-#{Random.rand(UInt64)}")
+    Dir.mkdir_p(directory)
+    begin
+      grammars = grammar_pack(directory, "base", "abc123")
+      grammars.merge!(grammar_pack(directory, "child", "def456", ["base"]))
+      index = File.join(directory, "index.json")
+      File.write(index, {
+        schema: 1, server: pack_server_compatibility, grammars: grammars,
+      }.to_json)
+      installer = TreeSitter::LSP::GrammarPacks::Installer.new(index,
+        File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
+      installer.install_all.map { |status| {status.name, status.status} }.should eq([{"base", "current"}, {"child", "current"}])
+      output = IO::Memory.new
+      error = IO::Memory.new
+      TreeSitter::LSP::GrammarCommand.run(["install", "--all", "base", "--index", index], output, error).should eq(1)
+      error.to_s.should contain("not both")
+    ensure
+      FileUtils.rm_rf(directory)
+    end
+  end
+
   it "rejects a pack whose digest differs from the index" do
     directory = File.join(Dir.tempdir, "treesitter-packs-#{Random.rand(UInt64)}")
     Dir.mkdir_p(directory)

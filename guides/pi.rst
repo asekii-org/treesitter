@@ -14,7 +14,7 @@ server (Linux x64 and arm64 releases only for now):
 .. code-block:: sh
 
    curl -fsSL https://github.com/asekii-org/treesitter/releases/latest/download/install.sh | sh
-   treesitter-lsp grammar install c cpp python
+   treesitter-lsp grammar install c cpp python   # or --all
 
 The installer verifies the release archive before putting the executable in
 ``~/.local/bin``. For development, ``shards build --release treesitter-lsp``

@@ -75,6 +75,7 @@ Manage grammars with the same server for every client:
 ```sh
 treesitter-lsp grammar list --available
 treesitter-lsp grammar install c cpp python
+treesitter-lsp grammar install --all   # every grammar released for this platform
 treesitter-lsp grammar update
 treesitter-lsp --version   # server, ABI and pack compatibility
 ```
