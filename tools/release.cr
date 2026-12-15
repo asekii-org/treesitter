@@ -167,13 +167,20 @@ module TreeSitterRelease
         location = raw["location"]?.try(&.as_s)
         candidates = paths.select do |path|
           base = File.basename(path)
-          next false unless base.matches?(/^(LICENSE|LICENCE|COPYING)(\.|$)/i)
+          next false unless base.matches?(/(^|[-_])(LICENSE|LICENCE|COPYING|NOTICE)(\.|[-_]|$)/i)
           !path.includes?('/') || (location && path.starts_with?(location.rstrip('/') + "/"))
         end
-        license_path = candidates.min_by { |path| {path.count('/'), path} }
-        raise ArgumentError.new("#{name}: grammar repository has no LICENSE or COPYING file") unless license_path
-        license = capture("git", ["--git-dir=#{gitdir}", "show", "#{revision}:#{license_path}"])
-        File.write(File.join(stage, "licenses", "grammar-LICENSE"), license + "\n")
+        if license_path = candidates.min_by? { |path| {path.count('/'), path} }
+          license = capture("git", ["--git-dir=#{gitdir}", "show", "#{revision}:#{license_path}"])
+          File.write(File.join(stage, "licenses", "grammar-LICENSE"), license + "\n")
+        else
+          package_path = paths.find { |path| File.basename(path) == "package.json" && (!path.includes?('/') || (location && path.starts_with?(location.rstrip('/') + "/"))) }
+          if package_path
+            package = capture("git", ["--git-dir=#{gitdir}", "show", "#{revision}:#{package_path}"])
+            File.write(File.join(stage, "licenses", "grammar-package.json"), package + "\n")
+          end
+          File.write(File.join(stage, "licenses", "grammar-NOTICE"), "Source: #{raw["url"]}\nRevision: #{revision}\nNo standalone license file was present at this revision; see the packaged metadata and source repository.\n")
+        end
       end
       File.write(File.join(stage, "manifest.json"), {
         name: name, revision: revision, platform: platform, abi: abi, library: has_library,

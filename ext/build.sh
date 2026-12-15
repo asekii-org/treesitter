@@ -19,9 +19,9 @@ if [ ! -f "$object" ] || [ -n "$(find "$source" -type f -newer "$object" | head 
   trap 'rm -f "$temporary"' EXIT
   case $(basename "$compiler") in
   cl | cl.exe)
-    "$compiler" /nologo /c /O2 /std:c11 /D_CRT_SECURE_NO_WARNINGS \
-      /I"$(cygpath -w "$source/src")" /I"$(cygpath -w "$source/include")" \
-      "$(cygpath -w "$source/src/lib.c")" /Fo"$(cygpath -w "$temporary")" >&2
+    "$compiler" -nologo -c -O2 -std:c11 -D_CRT_SECURE_NO_WARNINGS \
+      -I"$(cygpath -w "$source/src")" -I"$(cygpath -w "$source/include")" \
+      "$(cygpath -w "$source/src/lib.c")" -Fo"$(cygpath -w "$temporary")" >&2
     ;;
   *)
     "$compiler" -c -O3 -std=c11 -fPIC -fvisibility=hidden -D_POSIX_C_SOURCE=200112L -D_DEFAULT_SOURCE \
