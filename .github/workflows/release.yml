@@ -84,7 +84,8 @@ jobs:
           if [[ -n $tag ]] && gh release download "$tag" --pattern grammar-packs.json --output "$RUNNER_TEMP/previous.json"; then
             previous=(--previous "$RUNNER_TEMP/previous.json")
           fi
-          matrix=$(crystal run tools/release.cr -- grammar-matrix 16 "${previous[@]}")
+          # linux-x64 packs are built locally by tools/release-local.sh before tagging.
+          matrix=$(crystal run tools/release.cr -- grammar-matrix 16 "${previous[@]}" --platform linux-arm64)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "grammar jobs: $(jq '.include | length' <<<"$matrix")"
 
@@ -204,6 +205,13 @@ jobs:
           if [[ -n $tag ]] && gh release download "$tag" --pattern grammar-packs.json --output "$RUNNER_TEMP/previous.json"; then
             previous=(--previous "$RUNNER_TEMP/previous.json")
           fi
+          # linux-x64 packs and their partial index come from tools/release-local.sh,
+          # which uploads them to the draft release before the tag is pushed.
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            mkdir -p artifacts/local
+            gh release download "${GITHUB_REF#refs/tags/}" --pattern 'grammar-packs-linux-x64-local.json' --dir artifacts/local ||
+              { echo "::error::no linux-x64 grammar index on the draft release; run tools/release-local.sh first"; exit 1; }
+          fi
           # upload-artifact strips packs/, so platform directories land in artifacts/
           crystal run tools/release.cr -- merge-packs --input artifacts --output artifacts/grammar-packs.json "${previous[@]}"
           crystal run tools/release.cr -- server-index --input artifacts --output artifacts/servers.json
@@ -239,6 +247,7 @@ jobs:
             done
             sleep 1
           done
+          gh release delete-asset "$tag" grammar-packs-linux-x64-local.json --yes 2>/dev/null || true
           gh release edit "$tag" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:

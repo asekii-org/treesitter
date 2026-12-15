@@ -98,13 +98,14 @@ module TreeSitterRelease
   # Returns the grammar build matrix: per platform, the grammars split into at most *shards*
   # jobs. With a *previous* release index, grammars whose pack would be unchanged are left out;
   # the matrix is `{"include": []}` when nothing changed.
-  def self.matrix(shards, previous = nil)
+  def self.matrix(shards, previous = nil, targets = [] of String)
     raise ArgumentError.new("shard count must be positive") unless shards > 0
     root = File.expand_path("..", __DIR__)
     registry = YAML.parse(File.read(File.join(root, "tools", "grammars.yml"))).as_h
     earlier = previous ? Index.from_json(File.read(previous)).grammars : {} of String => Entry
     names = registry["grammars"].as_h.keys.map(&.as_s).sort
-    jobs = PLATFORMS.flat_map do |platform|
+    platforms = targets.empty? ? PLATFORMS : PLATFORMS.select { |platform| targets.includes?(platform[:target]) }
+    jobs = platforms.flat_map do |platform|
       changed = names.reject { |name| reusable(earlier, root, registry, name, platform[:target]) }
       groups = Array.new(shards) { [] of String }
       changed.each_with_index { |name, index| groups[index % shards] << name }
@@ -245,7 +246,10 @@ module TreeSitterRelease
     earlier = previous ? Index.from_json(File.read(previous)).grammars : {} of String => Entry
     grammars = {} of String => Entry
     Dir.glob(File.join(input, "**", "grammar-packs-*.json")).sort.each do |path|
-      index = Index.from_json(File.read(path))
+      text = File.read(path)
+      # A platform packed locally with nothing changed uploads an index without grammars.
+      next if JSON.parse(text)["grammars"]?.try(&.as_h?.try(&.empty?))
+      index = Index.from_json(text)
       raise ArgumentError.new("release mismatch in #{path}") unless index.release == release
       index.grammars.each do |name, entry|
         if current = grammars[name]?
@@ -398,7 +402,8 @@ end
 if ARGV.first? == "grammar-matrix"
   shards = ARGV[1]?.try(&.to_i?) || 16
   previous = ARGV.index("--previous").try { |index| ARGV[index + 1]? }
-  puts TreeSitterRelease.matrix(shards, previous)
+  targets = ARGV.each_index.select { |index| ARGV[index] == "--platform" }.compact_map { |index| ARGV[index + 1]? }.to_a
+  puts TreeSitterRelease.matrix(shards, previous, targets)
   exit
 end
 

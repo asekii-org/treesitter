@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Builds the linux-x64 grammar packs of the current release here and uploads them, with their
+# partial index, to the release's draft. Run before pushing the vX.Y.Z tag: the release workflow
+# builds the other platforms and merges this index.
+#
+#   tools/release-local.sh [-j JOBS]
+#
+# Needs gh (authenticated), jq, crystal and the tools/grammars.sh requirements.
+set -euo pipefail
+
+platform=linux-x64
+jobs=()
+while getopts j: option; do
+  case $option in
+    j) jobs=(-j "$OPTARG");;
+    *) exit 2;;
+  esac
+done
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+[[ $(uname -sm) == "Linux x86_64" ]] || { echo "release-local: needs Linux x86_64" >&2; exit 1; }
+version=$(awk '/^version:/ {print $2}' shard.yml)
+tag=v$version
+head=$(git rev-parse HEAD)
+[[ -z $(git status --porcelain --untracked-files=no) ]] || { echo "release-local: commit changes first" >&2; exit 1; }
+git fetch -q origin
+git merge-base --is-ancestor "$head" origin/dev || { echo "release-local: push $head first" >&2; exit 1; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+crystal build --release tools/release.cr -o "$work/release"
+
+previous=()
+last=$(gh release list --exclude-drafts --exclude-pre-releases --limit 20 --json tagName \
+  --jq "[.[].tagName | select(. != \"$tag\")][0] // empty")
+if [[ -n $last ]] && gh release download "$last" --pattern grammar-packs.json --output "$work/previous.json"; then
+  previous=(--previous "$work/previous.json")
+fi
+mapfile -t names < <("$work/release" grammar-matrix 1 "${previous[@]}" --platform "$platform" | jq -r '.include[].names[]')
+echo "release-local: $tag $platform: ${#names[@]} grammars changed since ${last:-nothing}"
+
+mkdir -p "$work/packs"
+index=$work/packs/grammar-packs-$platform-local.json
+if ((${#names[@]})); then
+  tools/grammars.sh "${jobs[@]}" install "${names[@]}"
+  args=()
+  for name in "${names[@]}"; do args+=(--grammar "$name"); done
+  "$work/release" grammar-packs --output "$work/packs" --version "$version" --platform "$platform" "${args[@]}"
+  mv "$work"/packs/grammar-packs-"$platform"-*.json "$index"
+else
+  printf '{"schema":1,"release":"%s","grammars":{}}\n' "$version" > "$index"
+fi
+
+if ! gh release view "$tag" >/dev/null 2>&1; then
+  gh release create "$tag" --draft --target "$head" --title "$tag" --generate-notes
+fi
+[[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]] || { echo "release-local: $tag is already published" >&2; exit 1; }
+present=$(gh release view "$tag" --json assets --jq '.assets[].name')
+for file in "$work"/packs/*.tar.gz "$index"; do
+  name=$(basename "$file")
+  [[ $name != *.json ]] && grep -qxF "$name" <<<"$present" && continue
+  for attempt in 1 2 3 4 5 6; do
+    gh release upload "$tag" "$file" --clobber && break
+    [[ $attempt == 6 ]] && exit 1
+    sleep $((attempt * 60))
+  done
+  sleep 1
+done
+echo "release-local: uploaded; now push the tag: git tag -a $tag -m $tag $head && git push origin $tag"
