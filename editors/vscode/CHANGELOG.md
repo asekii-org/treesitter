@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- The bundled server adds `treesitter-lsp grammar install --all`.
+
 ## 0.7.0
 
 - Publish Linux x64 and arm64 packages and a universal package on Open VSX and GitHub Releases.
