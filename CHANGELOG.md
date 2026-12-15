@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- `treesitter/ide` exposes the language server's features as plain Crystal APIs with byte offsets, for editors that embed them: `Diagnostics.collect` (`Diagnostic`, `Diagnostic::Severity`), `Outline` (document symbols from tags or locals), `SelectionRanges.at`, `Folds.rows(node)` (folds without a query), `Indents.reindent` (the edit that fixes a row's indentation) and `Index` (definitions, references, hover, call hierarchy and symbol search across open documents and the files below root directories).
+- The language server answers from these APIs; its replies are unchanged. `LSP::Features::SEVERITIES` maps to `Diagnostic::Severity?`, and `Features.definitions`/`.tags` are replaced by `Outline.definitions`/`.tags`.
+
 ## 0.9.1
 
 - Lua locals: an assignment without `local` reuses the variable an enclosing scope declared, so renames and highlights reach assignments inside loops; `local x` without a value declares `x`.

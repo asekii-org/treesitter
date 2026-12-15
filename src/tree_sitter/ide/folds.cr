@@ -19,5 +19,22 @@ module TreeSitter
       end
       rows.to_a.sort! { |a, b| {a.begin, b.end} <=> {b.begin, a.end} }
     end
+
+    # Returns the rows of each named node under *node* that spans more than one line, sorted as with a query: the
+    # folds of a grammar without a folds query.
+    def self.rows(node : Node) : Array(Range(Int32, Int32))
+      rows = Set(Range(Int32, Int32)).new
+      stack = [node]
+      while current = stack.pop?
+        current.each_named_child do |child|
+          stop = child.end_point
+          last = stop.column.zero? ? stop.row - 1 : stop.row
+          next unless last > child.start_point.row
+          rows << (child.start_point.row..last)
+          stack << child
+        end
+      end
+      rows.to_a.sort! { |a, b| {a.begin, b.end} <=> {b.begin, a.end} }
+    end
   end
 end

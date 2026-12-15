@@ -1,6 +1,7 @@
 # spec/ide_spec.cr
 
 require "./spec_helper"
+require "file_utils"
 require "../src/ide"
 
 private def ide_tree(text : String) : TreeSitter::Tree
@@ -198,5 +199,142 @@ describe TreeSitter::Indents do
   it "widens rows to whole top-level nodes" do
     root = ide_tree(text).root
     TreeSitter::Indents.window(root, 2..3).should eq(0..6)
+  end
+end
+
+describe TreeSitter::Diagnostics do
+  it "reports missing and error nodes, then query captures" do
+    text = %({"a": [1 2], "b": null}\n)
+    query = TreeSitter::Query.new(JSON_GRAMMAR, %(((null) @diagnostic.hint (#set! message "null value"))))
+    found = TreeSitter::Diagnostics.collect(ide_tree(text).root, text, query)
+    found.last.should eq(TreeSitter::Diagnostic.new(18...22, :hint, "null value"))
+    found.first.severity.should eq(TreeSitter::Diagnostic::Severity::Error)
+    found.size.should be > 1
+  end
+
+  it "leaves out syntax errors without a severity and stops at the limit" do
+    text = %({"a": [1 2], "b": null, "c": null}\n)
+    query = TreeSitter::Query.new(JSON_GRAMMAR, "(null) @diagnostic")
+    root = ide_tree(text).root
+    TreeSitter::Diagnostics.collect(root, text, query, syntax_errors: nil).map(&.message).should eq(%w(null null))
+    TreeSitter::Diagnostics.collect(root, text, query, syntax_errors: nil, limit: 1).size.should eq(1)
+  end
+end
+
+describe TreeSitter::Outline do
+  text = %({"a": {"b": 1}, "c": 2}\n)
+  locals = TreeSitter::Query.new(JSON_GRAMMAR, "(object) @local.scope (pair key: (string) @local.definition.field)")
+
+  it "nests the definitions of a locals query" do
+    outline = TreeSitter::Outline.build(ide_tree(text), text, locals: locals)
+    outline.map(&.tag.name).should eq(%w("a" "c"))
+    outline[0].tag.range.should eq(1...14)
+    outline[0].children.map(&.tag.name).should eq(%w("b"))
+    outline[1].children.should be_empty
+  end
+
+  it "widens tags definitions without a name capture" do
+    tags = TreeSitter::TagsConfiguration.new(JSON_GRAMMAR, "(pair key: (string) @definition.key)")
+    definitions = TreeSitter::Outline.definitions(ide_tree(text), text, tags: tags).not_nil!
+    definitions.map { |tag| {tag.name, tag.kind, tag.range, tag.name_range} }.should eq([
+      { %("a"), "key", 1...14, 1...4 }, { %("b"), "key", 7...13, 7...10 }, { %("c"), "key", 16...22, 16...19 },
+    ])
+  end
+
+  it "has nothing without queries" do
+    TreeSitter::Outline.tags(ide_tree(text), text).should be_nil
+    TreeSitter::Outline.build(ide_tree(text), text).should be_empty
+  end
+end
+
+describe TreeSitter::SelectionRanges do
+  it "returns the named node ranges around a byte, innermost first" do
+    text = %({"a": [1, 2]}\n)
+    TreeSitter::SelectionRanges.at(ide_tree(text).root, 7).should eq([7...8, 6...12, 1...12, 0...13, 0...14])
+  end
+end
+
+describe "TreeSitter::Folds without a query" do
+  it "folds multi-line named nodes" do
+    text = %({\n  "a": [\n    1\n  ]\n}\n)
+    TreeSitter::Folds.rows(ide_tree(text).root).should eq([0..4, 1..3])
+  end
+end
+
+describe "TreeSitter::Indents.reindent" do
+  query = TreeSitter::Query.new(JSON_GRAMMAR, "[(object) (array)] @indent.begin [\"}\" \"]\"] @indent.branch")
+
+  it "returns the edit that fixes a row's indentation" do
+    text = %({\n"a": [\n 1\n  ]\n}\n)
+    root = ide_tree(text).root
+    TreeSitter::Indents.reindent(query, root, text, 1, width: 2).should eq({2...2, "  "})
+    TreeSitter::Indents.reindent(query, root, text, 2, width: 2).should eq({9...10, "    "})
+    TreeSitter::Indents.reindent(query, root, text, 3, width: 2).should be_nil
+    TreeSitter::Indents.reindent(query, root, text, 2, width: 4, tabstop: 4, spaces: false).should eq({9...10, "\t\t"})
+  end
+end
+
+describe TreeSitter::Index do
+  calls = <<-SCM
+    ((comment)* @doc . (pair key: (string) @name) @definition.function
+      (#select-adjacent! @doc @name) (#strip! @doc "^//\\\\s*"))
+    (pair value: (string) @name) @reference.call
+    SCM
+  tags = TreeSitter::TagsConfiguration.new(JSON_GRAMMAR, calls)
+  configuration = TreeSitter::Index::Configuration.new("json", JSON_GRAMMAR, tags, nil)
+
+  it "resolves names across open documents and files" do
+    root = File.join(Dir.tempdir, "treesitter-index-spec-#{Process.pid}")
+    Dir.mkdir_p(File.join(root, ".hidden"))
+    File.write(File.join(root, "library.json"), %({\n  // Adds two numbers.\n  "add": "sub",\n  "sub": 1\n}\n))
+    File.write(File.join(root, ".hidden", "skipped.json"), %({"add": 1}\n))
+    begin
+      index = TreeSitter::Index.new([root]) { |name| configuration if name == "json" }
+      text = %({"main": "add", "go": "add"}\n)
+      main = File.join(root, "main.json")
+      entry = index.open(main, configuration, ide_tree(text), text)
+      index.open(main, configuration, entry.tree.not_nil!, text).should be(entry)
+      library = index.entry(File.join(root, "library.json")).not_nil!
+
+      index.name(entry, 10).should eq(%("add"))
+      index.definitions(entry, 10).map { |location| {location.entry.path, location.range} }
+        .should eq([{library.path, 27...32}])
+      index.references(entry, 10).map { |location| {location.entry.path, location.range} }
+        .should eq([{main, 9...14}, {main, 22...27}, {library.path, 27...32}])
+      index.references(entry, 10, definitions: false).size.should eq(2)
+      index.hover(entry, 10).should eq([TreeSitter::Index::Hover.new("json", %("add": "sub",), "Adds two numbers.")])
+      index.call_targets(entry, 10).map { |(owner, tag)| {owner.path, tag.name} }.should eq([{library.path, %("add")}])
+      index.symbols("SB").map { |(_, tag)| tag.name }.should eq([%("sub")])
+
+      incoming = index.incoming_calls(%("add"))
+      incoming.map { |call| {call.entry.path, call.tag.try(&.name), call.ranges} }
+        .should eq([{main, %("main"), [9...14]}, {main, %("go"), [22...27]}])
+      outgoing = index.outgoing_calls(library, library.tags.find!(&.definition?).range)
+      outgoing.map { |call| {call.entry.path, call.tag.try(&.name), call.ranges} }
+        .should eq([{library.path, %("sub"), [34...39]}])
+
+      library.point(34).should eq(TreeSitter::Point.new(2, 9))
+      library.line(1).should eq("  // Adds two numbers.")
+      index.open_paths.should eq([main])
+      index.close(main)
+      index.open_paths.should be_empty
+    ensure
+      FileUtils.rm_rf(root)
+    end
+  end
+
+  it "keeps local names to their own document" do
+    locals = TreeSitter::Query.new(JSON_GRAMMAR, <<-SCM)
+      (object) @local.scope
+      (pair key: (string) @local.definition.var)
+      (pair value: (string) @local.reference)
+      SCM
+    local = TreeSitter::Index::Configuration.new("json", JSON_GRAMMAR, nil, locals)
+    index = TreeSitter::Index.new { nil }
+    text = %({"x": "x", "y": "x"}\n)
+    entry = index.open("/tmp/a.json", local, ide_tree(text), text)
+    index.definitions(entry, 17).map(&.range).should eq([1...4])
+    index.references(entry, 17).map(&.range).should eq([1...4, 6...9, 16...19])
+    index.hover(entry, 17).should eq([TreeSitter::Index::Hover.new("json", text.chomp, nil)])
   end
 end

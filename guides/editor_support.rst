@@ -15,7 +15,8 @@ top of parsing and queries:
   and file names.
 - ``TreeSitter::Folds.rows(query, node, source)`` returns the rows of each
   multi-line ``@fold`` capture (first..last, a node ending at column 0 ends a
-  row earlier), outer first.
+  row earlier), outer first; ``Folds.rows(node)`` folds every multi-line
+  named node instead, for grammars without a folds query.
 - ``TreeSitter::Locals.new(query, root, source)`` resolves a locals query:
   ``#symbol(byte | point)`` is the innermost definition or reference there,
   ``#definition(node)`` the ``Definition`` (node, name, kind) it names in the
@@ -39,7 +40,41 @@ top of parsing and queries:
   editor's own ``Source`` and lines (each may keep its ``"\n"``) instead of
   splitting a string; it does not copy *lines*. ``#display_column(row,
   byte)`` places Helix ``@align`` anchors; override it to measure wide
-  characters.
+  characters. ``Indents.reindent(query, root, text, row, convention:, width:,
+  tabstop:, spaces: true)`` returns the edit that fixes a row: the byte range
+  of its leading blanks and the blanks to put there, or ``nil``.
+- ``TreeSitter::Diagnostics.collect(root, source, query = nil,
+  syntax_errors: :error, limit: 100)`` returns ``Diagnostic`` records (byte
+  range, ``Diagnostic::Severity``, message): one per missing node and per
+  innermost ``ERROR`` node (none with ``syntax_errors: nil``), then one per
+  ``@diagnostic[.error|.warning|.information|.hint]`` capture of a
+  diagnostics query, its message from ``(#set! message "...")``.
+- ``TreeSitter::Outline.build(tree, source, tags:, locals:)`` returns the
+  document outline: ``Outline`` records (``tag``, nested ``children``) from a
+  ``TagsConfiguration``, else from a locals query's definitions (parameters,
+  imports and labels left out). A definition tagged by its name alone spans
+  the node enclosing the name. ``.tags`` and ``.definitions`` return the flat
+  tags; ``.nest(tags)`` nests any definitions.
+- ``TreeSitter::SelectionRanges.at(root, byte)`` returns the ranges of the
+  named node at a byte and of its ancestors, innermost first: steps to grow or
+  shrink a selection.
+- ``TreeSitter::Index.new(roots) { |grammar| configuration }`` indexes the
+  tags of open documents (``#open(path, configuration, tree, source)``,
+  ``#close(path)``) and of the files below *roots* (by ``FileType.detect``;
+  hidden and ``node_modules`` directories, symbolic links and files over 1 MiB
+  skipped; reread when modified). The block maps a grammar name to an
+  ``Index::Configuration`` (name, language, tags configuration, locals query)
+  or ``nil``. For a byte in an open ``Index::Entry``:
+  ``#definitions(entry, byte)`` and ``#references(entry, byte, definitions)``
+  return ``Index::Location`` (entry, byte range), resolving local names
+  through the locals query and other names by text across files;
+  ``#hover(entry, byte)`` returns ``Index::Hover`` (language, first line,
+  documentation); ``#call_targets(entry, byte)``,
+  ``#incoming_calls(name)`` and ``#outgoing_calls(entry, range)`` give a call
+  hierarchy from ``@reference.call`` tags (``Index::Call``: entry, definition
+  or ``nil`` for file level, called name ranges). ``#symbols(query)``
+  searches definitions by characters in order, ignoring case. Results are
+  capped at 500. ``Entry#point(byte)`` and ``#line(row)`` convert offsets.
 
 .. code-block:: crystal
 
@@ -53,3 +88,5 @@ top of parsing and queries:
    TreeSitter::Folds.rows(folds, tree.root, text) # => [0..2]
    indents = TreeSitter::Query.new(language, "(array) @indent.begin [\"]\"] @indent.branch")
    TreeSitter::Indents.new(indents, tree.root, text, width: 2).indent(1) # => 2
+   diagnostics = TreeSitter::Diagnostics.collect(tree.root, text)          # => []
+   TreeSitter::SelectionRanges.at(tree.root, 10)                           # => [10...11, 6...14, 1...14, 0...15, 0...16]

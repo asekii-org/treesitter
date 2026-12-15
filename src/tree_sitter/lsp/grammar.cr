@@ -13,6 +13,7 @@ module TreeSitter::LSP
     @diagnostics : Query? | Bool = false
     @indents : {Query, Indents::Convention}? | Bool = false
     @tags : TagsConfiguration? | Bool = false
+    @configuration : Index::Configuration?
 
     # Creates the grammar *name* of *language*, reading queries from *directories* and reporting rejected ones to
     # *log*.
@@ -68,6 +69,11 @@ module TreeSitter::LSP
         tags = read("tags") || next
         TagsConfiguration.new(@language, tags, read("locals") || "")
       end
+    end
+
+    # Returns the queries an `Index` reads the grammar's files with.
+    def configuration : Index::Configuration
+      @configuration ||= Index::Configuration.new(@name, @language, tags, locals)
     end
 
     private def query(cache : Pointer(Query? | Bool), kind : String) : Query?

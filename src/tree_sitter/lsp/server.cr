@@ -12,7 +12,7 @@ module TreeSitter::LSP
     # The server's name in `serverInfo`.
     NAME = "treesitter-lsp"
 
-    @severity : Int32? = 1
+    @severity : Diagnostic::Severity? = Diagnostic::Severity::Error
 
     # Creates a server reading messages from *input* and writing them to *output*; query files are searched in
     # *query_directories* first, then in those an `initialize` request's `initializationOptions.queryDirectories`

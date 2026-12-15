@@ -153,6 +153,35 @@ module TreeSitter
       first..last
     end
 
+    # Returns the edit that gives row *row* of *text* the indentation *query* computes there: the byte range of
+    # the row's leading blanks and the blanks to put in their place, spaces or, without *spaces*, tabs then spaces.
+    # Returns `nil` when the query keeps the row's indentation or the row already has it.
+    #
+    # ```
+    # if edit = TreeSitter::Indents.reindent(query, tree.root, text, 3, width: 2)
+    #   range, blanks = edit
+    #   text = text.byte_slice(0, range.begin) + blanks + text.byte_slice(range.end)
+    # end
+    # ```
+    def self.reindent(query : Query, root : Node, text : String, row : Int32, *, convention : Convention = :nvim,
+                      width : Int32 = 4, tabstop : Int32 = 8, spaces : Bool = true) : {Range(Int32, Int32), String}?
+      return if row < 0
+      rows = window(root, Math.max(row - 1, 0)..row)
+      indent = new(query, root, text, convention: convention, width: width, tabstop: tabstop, rows: rows)
+        .indent(row) || return
+      start = 0
+      row.times { start = (text.byte_index('\n'.ord, start) || return) + 1 }
+      stop = text.byte_index('\n'.ord, start) || text.bytesize
+      current = 0
+      while start + current < stop && text.byte_at(start + current).in?(' '.ord, '\t'.ord)
+        current += 1
+      end
+      tab = Math.max(tabstop, 1)
+      blanks = spaces ? " " * indent : "\t" * (indent // tab) + " " * (indent % tab)
+      return if text.byte_slice(start, current) == blanks
+      {start...(start + current), blanks}
+    end
+
     # Returns the display width of the leading blanks of *line*.
     def self.indentation(line : String, tabstop : Int32 = 8) : Int32
       column = 0

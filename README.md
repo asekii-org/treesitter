@@ -103,7 +103,8 @@ exit TreeSitter::LSP::Server.new(STDIN, STDOUT, query_directories: ["/path/to/qu
 - [Highlighting and tags](guides/highlighting.rst): highlighting with locals
   and injections, code navigation tags and `tree-sitter.json` configurations
 - [Editor support](guides/editor_support.rst): `treesitter/ide` file type
-  detection, folds, locals and indentation
+  detection, folds, locals, indentation, diagnostics, outlines, selection
+  ranges and a cross-file index for definitions, references, hover and calls
 - [Crystal grammars](guides/crystal_grammars.rst): the bundled pure-Crystal
   grammars, converting a `parser.c` to Crystal and typed nodes
 - [Testing](guides/testing.rst): query tests and the spec fixture
