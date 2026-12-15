@@ -3,16 +3,21 @@
 # partial index, to the release's draft. Run before pushing the vX.Y.Z tag: the release workflow
 # builds the other platforms and merges this index.
 #
-#   tools/release-local.sh [-j JOBS]
+#   tools/release-local.sh [-j JOBS] [-w]
+#
+# -w waits up to 10 minutes for HEAD to reach origin/dev (the pre-push hook in tools/git-hooks
+# starts it this way while /dev:ship pushes the tag; the release workflow waits for the upload).
 #
 # Needs gh (authenticated), jq, crystal and the tools/grammars.sh requirements.
 set -euo pipefail
 
 platform=linux-x64
 jobs=()
-while getopts j: option; do
+wait=0
+while getopts j:w option; do
   case $option in
     j) jobs=(-j "$OPTARG");;
+    w) wait=1;;
     *) exit 2;;
   esac
 done
@@ -24,8 +29,12 @@ version=$(awk '/^version:/ {print $2}' shard.yml)
 tag=v$version
 head=$(git rev-parse HEAD)
 [[ -z $(git status --porcelain --untracked-files=no) ]] || { echo "release-local: commit changes first" >&2; exit 1; }
-git fetch -q origin
-git merge-base --is-ancestor "$head" origin/dev || { echo "release-local: push $head first" >&2; exit 1; }
+for attempt in $(seq $((wait ? 60 : 1))); do
+  git fetch -q origin
+  git merge-base --is-ancestor "$head" origin/dev && break
+  ((attempt < wait * 60)) || { echo "release-local: push $head first" >&2; exit 1; }
+  sleep 10
+done
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -67,4 +76,8 @@ for file in "$work"/packs/*.tar.gz "$index"; do
   done
   sleep 1
 done
-echo "release-local: uploaded; now push the tag: git tag -a $tag -m $tag $head && git push origin $tag"
+if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+  echo "release-local: uploaded; the release workflow of $tag picks them up"
+else
+  echo "release-local: uploaded; now push the tag: git tag -a $tag -m $tag $head && git push origin $tag"
+fi

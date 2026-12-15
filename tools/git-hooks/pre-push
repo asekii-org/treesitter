@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Starts tools/release-local.sh in the background when a vX.Y.Z tag of HEAD is pushed (as
+# /dev:ship does), so the linux-x64 grammar packs reach the draft release the workflow waits for.
+# Enable with: git config core.hooksPath tools/git-hooks
+root=$(git rev-parse --show-toplevel)
+head=$(git rev-parse HEAD)
+while read -r local_ref local_sha _ _; do
+  [[ $local_ref == refs/tags/v* && $local_sha != 0000000000000000000000000000000000000000 ]] || continue
+  tag=${local_ref#refs/tags/}
+  [[ $(git rev-parse "$local_ref^{commit}") == "$head" ]] ||
+    { echo "pre-push: $tag is not HEAD; run tools/release-local.sh on it yourself" >&2; continue; }
+  log=${XDG_STATE_HOME:-$HOME/.local/state}/treesitter/release-local-$tag.log
+  mkdir -p "$(dirname "$log")"
+  (cd "$root" && setsid nohup tools/release-local.sh -w >"$log" 2>&1 </dev/null &)
+  echo "pre-push: building linux-x64 grammar packs for $tag in the background; log: $log" >&2
+done
+exit 0

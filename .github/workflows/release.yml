@@ -196,6 +196,7 @@ jobs:
     # grammars is skipped when no grammar changed
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Install Crystal 1.22.3
@@ -230,8 +231,12 @@ jobs:
           # which uploads them to the draft release before the tag is pushed.
           if [[ $GITHUB_REF == refs/tags/v* ]]; then
             mkdir -p artifacts/local
-            gh release download "${GITHUB_REF#refs/tags/}" --pattern 'grammar-packs-linux-x64-local.json' --dir artifacts/local ||
-              { echo "::error::no linux-x64 grammar index on the draft release; run tools/release-local.sh first"; exit 1; }
+            # The pre-push hook starts it as the tag is pushed, so wait for its upload.
+            for attempt in $(seq 120); do
+              gh release download "${GITHUB_REF#refs/tags/}" --pattern 'grammar-packs-linux-x64-local.json' --dir artifacts/local 2>/dev/null && break
+              ((attempt < 120)) || { echo "::error::no linux-x64 grammar index on the draft release after 60 minutes; run tools/release-local.sh"; exit 1; }
+              sleep 30
+            done
           fi
           # upload-artifact strips packs/, so platform directories land in artifacts/
           crystal run tools/release.cr -- merge-packs --input artifacts --output artifacts/grammar-packs.json "${previous[@]}"
