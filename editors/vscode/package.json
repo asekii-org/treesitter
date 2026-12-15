@@ -2,7 +2,7 @@
   "name": "treesitter-lsp",
   "displayName": "Tree-sitter LSP",
   "description": "One language server for every installed Tree-sitter grammar, with managed server and grammar installation.",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "publisher": "shpeckman",
   "license": "MIT",
   "repository": {

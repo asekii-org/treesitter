@@ -338,7 +338,7 @@ module TreeSitter::LSP
         unless uri.scheme == "https" || uri.scheme == "http" && uri.host.in?("localhost", "127.0.0.1", "::1")
           raise Error.new("grammar downloads require HTTPS: #{url}")
         end
-        response = HTTP::Client.get(uri)
+        response = uri.scheme == "https" ? HTTP::Client.get(uri, tls: tls_context) : HTTP::Client.get(uri)
         if response.status.redirection?
           raise Error.new("too many redirects downloading #{url}") if redirects >= 5
           location = response.headers["Location"]? || raise Error.new("download redirect has no location")
@@ -346,8 +346,29 @@ module TreeSitter::LSP
         end
         raise Error.new("download failed (#{response.status_code}) for #{url}") unless response.success?
         response.body.to_slice
-      rescue ex : IO::Error | Socket::Error
+      rescue ex : IO::Error | Socket::Error | OpenSSL::Error
         raise Error.new("cannot download #{url}: #{ex.message}")
+      end
+
+      # Release binaries bundle an OpenSSL whose built-in certificate paths
+      # are those of the build system, so look for the host's bundle unless
+      # SSL_CERT_FILE or SSL_CERT_DIR is set.
+      private CA_FILES = {
+        "/etc/ssl/certs/ca-certificates.crt",                # Debian, Ubuntu, Arch, Gentoo
+        "/etc/pki/tls/certs/ca-bundle.crt",                  # Fedora, RHEL
+        "/etc/ssl/ca-bundle.pem",                            # openSUSE
+        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", # CentOS
+        "/etc/ssl/cert.pem",                                 # Alpine, macOS
+      }
+
+      private def tls_context : OpenSSL::SSL::Context::Client
+        context = OpenSSL::SSL::Context::Client.new
+        unless ENV["SSL_CERT_FILE"]? || ENV["SSL_CERT_DIR"]?
+          if file = CA_FILES.find { |path| File.file?(path) }
+            context.ca_certificates = file
+          end
+        end
+        context
       end
 
       private def validate_name(name : String) : Nil

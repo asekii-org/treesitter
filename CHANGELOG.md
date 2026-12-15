@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- Grammar downloads find the system CA certificates on distributions other than Debian and Ubuntu, and report TLS failures instead of crashing.
+
 ## 0.7.1
 
 - `treesitter-lsp grammar install --all` installs every grammar released for the platform.
