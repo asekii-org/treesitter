@@ -80,7 +80,6 @@ jobs:
           set -euo pipefail
           version=${RELEASE_VERSION#v}
           test "$version" = "$(awk '/^version:/ {print $2}' shard.yml)"
-          test "$version" = "$(node -p "require('./editors/vscode/package.json').version")"
       - id: matrix
         env:
           GH_TOKEN: ${{ github.token }}
@@ -179,6 +178,8 @@ jobs:
         run: |
           set -euo pipefail
           cd editors/vscode
+          # The extension takes the shard's release version; package.json is not bumped by hand.
+          npm version "${RELEASE_VERSION#v}" --no-git-tag-version --allow-same-version
           npm ci
           npm test
           binary=../../server/treesitter-lsp-${RELEASE_VERSION#v}-${{ matrix.target }}
@@ -239,6 +240,7 @@ jobs:
           find artifacts -mindepth 2 -name "grammar-packs-*.json" -type f -delete
           find artifacts -mindepth 1 -type d -empty -delete
           cd editors/vscode
+          npm version "${RELEASE_VERSION#v}" --no-git-tag-version --allow-same-version
           npm ci
           npm run package -- --out ../../artifacts/treesitter-lsp-${RELEASE_VERSION#v}-universal.vsix
       - name: Collect release metadata
