@@ -9,8 +9,7 @@ Installing
 
 ``editors/pi`` is a `pi <https://pi.dev>`__ extension that runs
 ``treesitter-lsp`` for the files the agent works on. Install the standalone
-server on Linux or macOS (Windows PowerShell uses ``install.ps1`` from the
-same release):
+server (Linux x64 and arm64 releases only for now):
 
 .. code-block:: sh
 

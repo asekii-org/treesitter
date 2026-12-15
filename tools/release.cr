@@ -96,9 +96,6 @@ module TreeSitterRelease
     platforms = [
       {os: "ubuntu-latest", target: "linux-x64"},
       {os: "ubuntu-24.04-arm", target: "linux-arm64"},
-      {os: "macos-15-intel", target: "darwin-x64"},
-      {os: "macos-15", target: "darwin-arm64"},
-      {os: "windows-latest", target: "win32-x64"},
     ]
     jobs = platforms.flat_map do |platform|
       groups.each_with_index.map do |names, index|

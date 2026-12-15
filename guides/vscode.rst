@@ -8,7 +8,7 @@ Installing
 ----------
 
 Install **Tree-sitter LSP** (``shpeckman.treesitter-lsp``) from Open VSX in
-VSCodium. In VS Code, download the platform ``.vsix`` from `GitHub Releases
+VSCodium. Release packages cover Linux x64 and arm64 only for now. In VS Code, download the Linux ``.vsix`` from `GitHub Releases
 <https://github.com/asekii-org/treesitter/releases/latest>`_ and choose
 **Install from VSIX**. Platform packages include ``treesitter-lsp``; the universal package downloads the matching
 server from the extension's release, verifies its SHA-256 digest and caches it in

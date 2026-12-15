@@ -2,7 +2,8 @@ Releasing
 =========
 
 ``v*`` tags run ``.github/workflows/release.yml``. The workflow builds
-standalone Linux, macOS and Windows servers, all registry grammar packs,
+standalone Linux x64 and arm64 servers and grammar packs (macOS and Windows
+are disabled in the matrices for now; the tooling still supports them),
 platform-specific VSIX files and a verified-download universal VSIX. It merges
 ``grammar-packs.json`` and ``servers.json``, generates ``SHA256SUMS`` and
 attaches every archive and index to the GitHub release.

@@ -1,5 +1,9 @@
 # treesitter
 
+[![CI](https://github.com/asekii-org/treesitter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/asekii-org/treesitter/actions/workflows/ci.yml)
+[![Release](https://github.com/asekii-org/treesitter/actions/workflows/release.yml/badge.svg)](https://github.com/asekii-org/treesitter/actions/workflows/release.yml)
+[![Open VSX](https://img.shields.io/open-vsx/v/shpeckman/treesitter-lsp?label=Open%20VSX)](https://open-vsx.org/extension/shpeckman/treesitter-lsp)
+
 Crystal bindings to the [Tree-sitter](https://tree-sitter.github.io) C library: grammars loaded from shared libraries at run time, incremental parsing from a string or a chunked reader, syntax nodes and tree cursors, queries with the common predicates, syntax highlighting with locals and injections, code navigation tags, language detection and query tests, and `treesitter-lsp`: one language server for every Tree-sitter grammar.
 
 ## Requirements
@@ -43,21 +47,17 @@ definitions and references across files, hovers, call hierarchy, highlights and 
 indentation, with no per-language code.
 
 Install **Tree-sitter LSP** (`shpeckman.treesitter-lsp`) from Open VSX in VSCodium. In VS Code, download the
-platform `.vsix` from the [latest release](https://github.com/asekii-org/treesitter/releases/latest) and choose
+Linux `.vsix` from the [latest release](https://github.com/asekii-org/treesitter/releases/latest) and choose
 **Install from VSIX**. Platform packages include the server. Run **Tree-sitter LSP: Install Grammar** to install
 verified grammar and query packs; no compiler, Crystal or Node.js installation is needed. See the
 [editor guide](guides/vscode.rst).
 
-For Claude Code and pi, install the standalone server on Linux or macOS:
+Release packages are built for Linux (x64 and arm64) only for now; on other systems build from source.
+
+For Claude Code and pi, install the standalone server:
 
 ```sh
 curl -fsSL https://github.com/asekii-org/treesitter/releases/latest/download/install.sh | sh
-```
-
-Windows PowerShell:
-
-```powershell
-irm https://github.com/asekii-org/treesitter/releases/latest/download/install.ps1 | iex
 ```
 
 Then install the editor package:
