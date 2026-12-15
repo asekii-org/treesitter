@@ -90,21 +90,58 @@ module TreeSitterRelease
     end
   end
 
-  def self.matrix(shards)
+  PLATFORMS = [
+    {os: "ubuntu-latest", target: "linux-x64"},
+    {os: "ubuntu-24.04-arm", target: "linux-arm64"},
+  ]
+
+  # Returns the grammar build matrix: per platform, the grammars split into at most *shards*
+  # jobs. With a *previous* release index, grammars whose pack would be unchanged are left out;
+  # the matrix is `{"include": []}` when nothing changed.
+  def self.matrix(shards, previous = nil)
     raise ArgumentError.new("shard count must be positive") unless shards > 0
-    registry = YAML.parse(File.read(File.join(__DIR__, "grammars.yml"))).as_h
-    groups = Array.new(shards) { [] of String }
-    registry["grammars"].as_h.keys.map(&.as_s).sort.each_with_index { |name, index| groups[index % shards] << name }
-    platforms = [
-      {os: "ubuntu-latest", target: "linux-x64"},
-      {os: "ubuntu-24.04-arm", target: "linux-arm64"},
-    ]
-    jobs = platforms.flat_map do |platform|
-      groups.each_with_index.map do |names, index|
-        {os: platform[:os], target: platform[:target], shard: index, names: names}
+    root = File.expand_path("..", __DIR__)
+    registry = YAML.parse(File.read(File.join(root, "tools", "grammars.yml"))).as_h
+    earlier = previous ? Index.from_json(File.read(previous)).grammars : {} of String => Entry
+    names = registry["grammars"].as_h.keys.map(&.as_s).sort
+    jobs = PLATFORMS.flat_map do |platform|
+      changed = names.reject { |name| reusable(earlier, root, registry, name, platform[:target]) }
+      groups = Array.new(shards) { [] of String }
+      changed.each_with_index { |name, index| groups[index % shards] << name }
+      groups.reject(&.empty?).each_with_index.map do |group, index|
+        {os: platform[:os], target: platform[:target], shard: index, names: group}
       end
     end
     {include: jobs}.to_json
+  end
+
+  # Returns the previous release's artifact of *name* for *platform* when its source digest
+  # equals the current one.
+  private def self.reusable(earlier, root, registry, name, platform) : Artifact?
+    prior = earlier[name]?.try(&.platforms[platform]?)
+    return unless prior && (source = prior.source)
+    prior if source == source_digest(root, registry, name, platform)
+  end
+
+  # Digest of everything a pack is built from, computable without building it: the registry
+  # entry (with its pinned revision), the CLI version and ABI, the platform, the shard's query
+  # files and licenses, and a local grammar's sources. Bump PACK_FORMAT when packing changes.
+  PACK_FORMAT = 1
+
+  private def self.source_digest(root, registry, name, platform)
+    raw = registry["grammars"].as_h[name]
+    digest = Digest::SHA256.new
+    digest << {PACK_FORMAT, name, raw.to_json, registry["cli"]?.to_s, registry["abi"]?.to_s, platform}.to_json
+    files = Dir.glob(File.join(root, "languages", name, "queries", "*.scm")) +
+            [File.join(root, "LICENSE"), File.join(root, "languages", "LICENSE.md")]
+    if raw.as_h["local"]?.try(&.as_bool)
+      files << File.join(root, "languages", name, "grammar.js")
+      files.concat(Dir.glob(File.join(root, "languages", name, "src", "**", "*")))
+    end
+    files.select { |path| File.file?(path) }.sort.each do |path|
+      digest << Path[path].relative_to(root).to_s << "\0" << File.read(path) << "\0"
+    end
+    digest.hexfinal
   end
 
   private def self.pack(input, output, release, platform, names)
@@ -186,21 +223,13 @@ module TreeSitterRelease
       File.write(File.join(stage, "manifest.json"), {
         name: name, revision: revision, platform: platform, abi: abi, library: has_library,
       }.to_json + "\n")
-      source = Digest::SHA256.new
-      source << {raw.to_json, registry["cli"]?.to_s, abi, platform, dependencies.sort}.to_json
-      Dir.glob(File.join(stage, "**", "*"), match: File::MatchOptions.glob_default | File::MatchOptions::DotFiles).sort.each do |path|
-        next unless File.file?(path)
-        relative = Path[path].relative_to(stage).to_s
-        next if relative == libpath
-        source << relative << "\0" << File.read(path) << "\0"
-      end
       filename = "tree-sitter-#{name}-#{platform}.tar.gz"
       destination = File.join(output, filename)
       write_archive(destination, stage)
       FileUtils.rm_rf(stage)
       bytes = File.read(destination).to_slice
       url = "#{REPOSITORY}/releases/download/v#{release}/#{filename}"
-      artifact = Artifact.new(url, Digest::SHA256.hexdigest(bytes), bytes.size.to_i64, libpath, queries, source.hexfinal)
+      artifact = Artifact.new(url, Digest::SHA256.hexdigest(bytes), bytes.size.to_i64, libpath, queries, source_digest(root, registry, name, platform))
       result[name] = Entry.new(revision, abi, dependencies.sort, {platform => artifact})
     end
     index = Index.new(1, compatibility(release), release, result)
@@ -223,6 +252,23 @@ module TreeSitterRelease
           current.platforms.merge!(entry.platforms)
         else
           grammars[name] = Entry.new(entry.revision, entry.abi, entry.dependencies, entry.platforms)
+        end
+      end
+    end
+    # Grammars left out of the build matrix keep the previous release's packs.
+    root = File.expand_path("..", __DIR__)
+    registry = YAML.parse(File.read(File.join(root, "tools", "grammars.yml"))).as_h
+    registry["grammars"].as_h.keys.map(&.as_s).each do |name|
+      old = earlier[name]?
+      next unless old
+      PLATFORMS.each do |platform|
+        target = platform[:target]
+        next if grammars[name]?.try(&.platforms.has_key?(target))
+        next unless prior = reusable(earlier, root, registry, name, target)
+        if current = grammars[name]?
+          current.platforms[target] = prior
+        else
+          grammars[name] = Entry.new(old.revision, old.abi, old.dependencies, {target => prior})
         end
       end
     end
@@ -350,7 +396,9 @@ module TreeSitterRelease
 end
 
 if ARGV.first? == "grammar-matrix"
-  puts TreeSitterRelease.matrix((ARGV[1]? || "16").to_i)
+  shards = ARGV[1]?.try(&.to_i?) || 16
+  previous = ARGV.index("--previous").try { |index| ARGV[index + 1]? }
+  puts TreeSitterRelease.matrix(shards, previous)
   exit
 end
 

@@ -72,10 +72,25 @@ jobs:
           test "$version" = "$(awk '/^version:/ {print $2}' shard.yml)"
           test "$version" = "$(node -p "require('./editors/vscode/package.json').version")"
       - id: matrix
-        run: echo "matrix=$(crystal run tools/release.cr -- grammar-matrix 16)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only grammars whose sources changed since the previous release are built;
+          # merge-packs reuses the previous release's packs for the others.
+          previous=()
+          tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 20 --json tagName \
+            --jq "[.[].tagName | select(. != \"v${RELEASE_VERSION#v}\")][0] // empty")
+          if [[ -n $tag ]] && gh release download "$tag" --pattern grammar-packs.json --output "$RUNNER_TEMP/previous.json"; then
+            previous=(--previous "$RUNNER_TEMP/previous.json")
+          fi
+          matrix=$(crystal run tools/release.cr -- grammar-matrix 16 "${previous[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "grammar jobs: $(jq '.include | length' <<<"$matrix")"
 
   grammars:
     needs: grammar-matrix
+    if: needs.grammar-matrix.outputs.matrix != '{"include":[]}'
     strategy:
       fail-fast: false
       max-parallel: 24
@@ -161,6 +176,8 @@ jobs:
 
   assemble:
     needs: [server, grammars, client]
+    # grammars is skipped when no grammar changed
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -230,7 +247,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
+    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish) }}
     needs: assemble
     runs-on: ubuntu-latest
     permissions:

@@ -4,7 +4,7 @@
 
 - `grammar-packs.json` lists every released grammar for both Linux platforms; earlier 0.7 indexes held only part of them.
 - `treesitter-lsp grammar install --all` continues past a grammar that fails, reports each failure and exits 1 at the end.
-- Releases reuse unchanged grammar packs from the previous release instead of uploading them again.
+- Releases build and upload only grammar packs whose sources changed since the previous release, and reuse its packs for the others.
 
 ## 0.7.3
 
