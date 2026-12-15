@@ -82,6 +82,18 @@ describe TreeSitter::Locals do
     locals.definition(locals.symbol(34).not_nil!).not_nil!.node.start_byte.should eq(11)
   end
 
+  it "assigns to a name an enclosing scope defined earlier with the existing placement" do
+    existing = TreeSitter::Query.new(JSON_GRAMMAR, <<-SCM)
+      (object) @local.scope
+      ((pair key: (string) @local.definition.var) (#set! definition.var.scope existing))
+      (pair value: (string) @local.reference)
+      SCM
+    locals = TreeSitter::Locals.new(existing, ide_tree(text).root, text)
+    locals.references(locals.symbol(1).not_nil!).map(&.start_byte).should eq([1, 6, 17, 22])
+    locals.definition(locals.symbol(27).not_nil!).not_nil!.node.start_byte.should eq(27)
+    locals.definitions(locals.symbol(27).not_nil!).map(&.node.start_byte).should eq([27, 1, 11, 38])
+  end
+
   it "lists every definition in text order" do
     locals = TreeSitter::Locals.new(query, ide_tree(text).root, text)
     locals.definitions.map(&.node.start_byte).should eq([1, 11, 17, 27, 38])

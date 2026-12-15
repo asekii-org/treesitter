@@ -26,7 +26,8 @@ top of parsing and queries:
   text order. Captures ``@local.scope``, ``@local.definition[.kind]``,
   ``@local.reference`` (or the legacy ``@scope``, ``@definition.*``,
   ``@reference``); ``(#set! local.scope-inherits false)`` and ``(#set!
-  definition.<kind>.scope parent|global)`` behave as in Neovim.
+  definition.<kind>.scope parent|global)`` behave as in Neovim; ``existing`` (an extension) assigns to a name an
+  enclosing scope defined earlier, else defines it in the enclosing scope.
 - ``TreeSitter::Indents.new(query, root, text, convention: :nvim, width: 4,
   tabstop: 8, rows: nil)`` computes ``#indent(row)``: the display width of a
   row's indentation, or ``nil`` to keep it. ``Convention::Nvim`` follows

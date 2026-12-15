@@ -44,11 +44,10 @@
 
 ; Variables
 
-(assign
+; Assigning a variable an enclosing scope (a block's method) defined earlier reuses it
+((assign
   lhs: (identifier) @local.definition.var)
-
-(op_assign
-  lhs: (identifier) @local.definition.var)
+  (#set! definition.var.scope existing))
 
 (type_declaration
   var: (identifier) @local.definition.var)
@@ -91,6 +90,10 @@
   (assign rhs: (identifier) @local.reference)
   (const_assign rhs: (identifier) @local.reference)
   (op_assign rhs: (identifier) @local.reference)
+
+; `x += 1` updates an existing variable (Crystal rejects it on an undefined one)
+(op_assign
+  lhs: (identifier) @local.reference)
   (param default: (identifier) @local.reference)
   (type_declaration value: (identifier) @local.reference)
   (yield with: (identifier) @local.reference)

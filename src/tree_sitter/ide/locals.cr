@@ -7,7 +7,8 @@ module TreeSitter
   # Captures are `@local.scope`, `@local.definition` (`@local.definition.<kind>`) and `@local.reference`; the legacy
   # `@scope`, `@definition.*` and `@reference` names work too. `(#set! local.scope-inherits false)` on a scope hides
   # the scopes around it; `(#set! definition.<kind>.scope parent)` (or `global`) defines a name in the scope around
-  # the enclosing one (or in the document).
+  # the enclosing one (or in the document); `existing` assigns to the name an enclosing scope defined earlier, if
+  # any, else defines it in the enclosing scope (Ruby and Crystal assignments inside blocks).
   #
   # ```
   # locals = TreeSitter::Locals.new(query, tree.root, text)
@@ -56,6 +57,12 @@ module TreeSitter
         case placement
         when "parent" then scope = scope.try { |inner| inner.parent.try { |outer| scope_of(outer) } }
         when "global" then scope = nil
+        when "existing"
+          each_scope(node) do |outer|
+            next unless @definitions[{outer, word}]?.try(&.any? { |found| found.node.start_byte < node.start_byte })
+            scope = outer
+            break
+          end
         end
         definition = Definition.new(node, word, kind)
         @by_node[node] = definition
