@@ -37,7 +37,7 @@ hides it), ``start.url`` the link, from ``(#set! url "…")`` or, with ``(#set!
 @label url @target)``, the text of the ``@target`` capture.
 
 Locals: ``@local.scope`` opens a scope (``(#set! local.scope-inherits false)``
-hides the enclosing ones), ``@local.definition`` defines a name and
+hides the enclosing ones), ``@local.definition`` (or ``@local.definition.<kind>``) defines a name and
 ``@local.reference`` refers to one; a reference takes the highlight of its
 definition, and ``(#is? local)`` / ``(#is-not? local)`` restrict a pattern to
 nodes that are or are not local: definitions and references that resolve to a

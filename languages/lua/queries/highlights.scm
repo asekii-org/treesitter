@@ -247,3 +247,113 @@
     .
     (string
       content: (string_content) @string.regexp)))
+
+; Additions (languages/lua/custom). A node takes the last pattern that captures it.
+
+; Embedding hosts and LuaJIT libraries
+((identifier) @module.builtin
+  (#any-of? @module.builtin "bit" "bit32" "ffi" "love" "vim"))
+
+; Standard library functions: `string.format`, `table.insert`, `vim.api.nvim_echo`, ...
+(function_call
+  name: (dot_index_expression
+    table: (identifier) @_library
+    field: (identifier) @function.builtin)
+  (#any-of? @_library
+    "bit" "bit32" "coroutine" "debug" "ffi" "io" "jit" "math" "os" "package" "string" "table" "utf8"))
+
+(function_call
+  name: (dot_index_expression
+    table: (dot_index_expression
+      table: (identifier) @_vim)
+    field: (identifier) @function.builtin)
+  (#eq? @_vim "vim"))
+
+; `require("module")`
+(function_call
+  name: (identifier) @_require
+  arguments: (arguments
+    .
+    (string
+      content: (string_content) @module))
+  (#eq? @_require "require"))
+
+(function_call
+  name: (identifier) @keyword.import
+  (#eq? @keyword.import "require"))
+
+; Errors
+(function_call
+  name: (identifier) @keyword.exception
+  (#any-of? @keyword.exception "error" "assert" "pcall" "xpcall"))
+
+; Metamethods defined in tables, by assignment or as functions
+((field
+  name: (identifier) @function.method.builtin)
+  (#lua-match? @function.method.builtin "^__%a+$"))
+
+((dot_index_expression
+  field: (identifier) @function.method.builtin)
+  (#lua-match? @function.method.builtin "^__%a+$"))
+
+((function_declaration
+  name: (dot_index_expression
+    field: (identifier) @function.method.builtin))
+  (#lua-match? @function.method.builtin "^__%a+$"))
+
+; Constructors: `Class.new(...)` and `Class:new(...)`
+(function_call
+  name: [
+    (dot_index_expression field: (identifier) @constructor)
+    (method_index_expression method: (identifier) @constructor)
+  ]
+  (#any-of? @constructor "new" "create"))
+
+(function_declaration
+  name: [
+    (dot_index_expression field: (identifier) @constructor)
+    (method_index_expression method: (identifier) @constructor)
+  ]
+  (#any-of? @constructor "new" "create"))
+
+; `self` and the implicit parameter of `function T:m()`
+((identifier) @variable.builtin
+  (#eq? @variable.builtin "self"))
+
+; Tables used as modules: `local M = {}` and `return M`
+(variable_declaration
+  (assignment_statement
+    (variable_list
+      .
+      name: (identifier) @module)
+    (expression_list
+      .
+      value: (table_constructor) @_table))
+  (#lua-match? @module "^[A-Z]")
+  (#eq? @_table "{}"))
+
+(chunk
+  (return_statement
+    (expression_list
+      .
+      (identifier) @module .))
+  (#lua-match? @module "^[A-Z]"))
+
+; Constants (re-applied after the additions above)
+((identifier) @constant
+  (#lua-match? @constant "^[A-Z][A-Z_0-9]+$"))
+
+; Strings that are only keys: `t["key"]`
+(bracket_index_expression
+  field: (string
+    content: (string_content) @property))
+
+; Comment tags
+((comment) @comment.todo
+  (#lua-match? @comment.todo "^%-%-+%s*TODO"))
+
+((comment) @comment.error
+  (#lua-match? @comment.error "^%-%-+%s*FIXME"))
+
+((comment) @comment.note
+  (#lua-match? @comment.note "^%-%-+%s*NOTE"))

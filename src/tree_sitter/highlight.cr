@@ -200,16 +200,16 @@ module TreeSitter
           scopes.pop
         end
         if config.locals_pattern?(capture.pattern)
-          case capture.name
-          when "local.scope"
+          name = capture.name
+          if name == "local.scope"
             inherits = query.properties(capture.pattern)["local.scope-inherits"]? != "false"
             scopes << Scope.new(range.end, inherits)
-          when "local.definition"
+          elsif name == "local.definition" || name.starts_with?("local.definition.")
             local = Local.new(text(source, range), range)
             scopes.last.locals << local
             pending = local
             locals[key] = nil unless locals.has_key?(key)
-          when "local.reference"
+          elsif name == "local.reference"
             lookup(scopes, text(source, range)).try { |definition| locals[key] = definition.highlight }
           end
           next

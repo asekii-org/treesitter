@@ -91,6 +91,23 @@ describe TreeSitter::Highlighter do
       .should eq(%({<variable>"a"</variable>: [<variable>"a"</variable>, <string>"b"</string>]}))
   end
 
+  it "takes definitions with a kind suffix" do
+    locals = <<-SCM
+      (object) @local.scope
+      (pair key: (string) @local.definition.parameter)
+      (array (string) @local.reference)
+      SCM
+    highlights = <<-SCM
+      (string) @string
+      (pair key: (string) @property)
+      SCM
+    config = TreeSitter::HighlightConfiguration.new(JSON_GRAMMAR, highlights, locals: locals)
+    config.configure(["property", "string"])
+    text = %({"a": ["a", "b"]})
+    render(config, text, TreeSitter::Highlighter.new.highlight(config, text))
+      .should eq(%({<property>"a"</property>: [<property>"a"</property>, <string>"b"</string>]}))
+  end
+
   it "counts only definitions and resolved references as local" do
     locals = <<-SCM
       (object) @local.scope

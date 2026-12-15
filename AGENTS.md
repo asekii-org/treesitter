@@ -90,7 +90,7 @@ tools/grammars.sh -r other.yml list   # another registry
   (lines up to a blank line), path `segment`s, `globstar` vs
   `invalid_globstar`, `escape` vs `redundant_escape`, `trailing_space`;
   its queries add folds, section tags and `diagnostics.scm`.
-- `diagnostics.scm` (gitignore, gitattributes) captures
+- `diagnostics.scm` (gitignore, gitattributes, crystal, lua) captures
   `@diagnostic.error|warning|information|hint` (bare `@diagnostic`: warning)
   with `(#set! message "...")`; treesitter-lsp publishes them.
 - The shard's `languages/<name>/` holds per language (grammar name): `queries/`

@@ -10,3 +10,14 @@
   (arguments)
   (table_constructor)
 ] @fold
+
+; Additions (languages/lua/custom)
+
+[
+  (else_statement)
+  (elseif_statement)
+  (field)
+  (function_call)
+  (comment)
+  (string)
+] @fold

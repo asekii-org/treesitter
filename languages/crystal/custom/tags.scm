@@ -72,10 +72,25 @@
 ((implicit_object_call method: (identifier) @name.reference.call) @reference.call
   (#strip! @name.reference.call "^\\."))
 
-; Constants used as types and values: every constant is a reference unless a pattern captures it as a definition
-; or ignores it, as enum members are. One bare pattern compiles in a fraction of the time a list of parent nodes
-; takes.
+; Enum members
 
-(enum_def body: (expressions (constant) @ignore))
+(enum_def
+  body: (expressions
+    (constant) @name.definition.constant @definition.constant))
+
+; Instance and class variables declared with a type
+
+(class_def
+  body: (expressions
+    (type_declaration
+      var: [(instance_var) (class_var)] @name.definition.field) @definition.field))
+
+(struct_def
+  body: (expressions
+    (type_declaration
+      var: [(instance_var) (class_var)] @name.definition.field) @definition.field))
+
+; Constants used as types and values: every constant is a reference unless a pattern captures it as a definition.
+; One bare pattern compiles in a fraction of the time a list of parent nodes takes.
 
 (constant) @name.reference.class @reference.class
