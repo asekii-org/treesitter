@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.1] - 2026-12-18
+
+### Fixed
+
+- lsp: prefer fish detection for shellscript
+
+### Changed
+
+- prefer fish for shellscript
+
 ## 0.11.0
 
 - `require "treesitter/grammar_packs"`: the grammar pack installer is public API as `TreeSitter::GrammarPacks` (was the undocumented `TreeSitter::LSP::GrammarPacks`), with `GrammarPacks::Error` and `Status#status` as a `GrammarPacks::State` enum; CLI and JSON output are unchanged.
