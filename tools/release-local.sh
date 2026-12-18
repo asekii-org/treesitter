@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Builds the linux-x64 grammar packs of the current release here and uploads them, with their
-# partial index, to the release's draft. Run before pushing the vX.Y.Z tag: the release workflow
+# partial index, to the GitHub release. Run before pushing the vX.Y.Z tag: the release workflow
 # builds the other platforms and merges this index.
 #
 #   tools/release-local.sh [-j JOBS] [-w]
 #
-# -w waits up to 10 minutes for HEAD to reach origin/dev (the pre-push hook in tools/git-hooks
-# starts it this way while /dev:ship pushes the tag; the release workflow waits for the upload).
+# -w waits up to 10 minutes for HEAD to reach origin/main (the pre-push hook in tools/git-hooks
+# starts it this way while /project:ship pushes main and the tag; the release workflow waits for
+# the upload).
 #
 # Needs gh (authenticated), jq, crystal and the tools/grammars.sh requirements.
 set -euo pipefail
@@ -32,7 +33,7 @@ head=$(git rev-parse HEAD)
 [[ -z $(git status --porcelain --untracked-files=no) ]] || { echo "release-local: commit changes first" >&2; exit 1; }
 for attempt in $(seq $((wait ? 60 : 1))); do
   git fetch -q origin
-  git merge-base --is-ancestor "$head" origin/dev && break
+  git merge-base --is-ancestor "$head" origin/main && break
   ((attempt < wait * 60)) || { echo "release-local: push $head first" >&2; exit 1; }
   sleep 10
 done
@@ -65,7 +66,8 @@ fi
 if ! gh release view "$tag" >/dev/null 2>&1; then
   gh release create "$tag" --draft --target "$head" --title "$tag" --generate-notes
 fi
-[[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]] || { echo "release-local: $tag is already published" >&2; exit 1; }
+# /project:ship publishes the release after pushing the tag, while this script may still be
+# building. Uploads are idempotent, so both its draft and its published release are valid targets.
 present=$(gh release view "$tag" --json assets --jq '.assets[].name')
 for file in "$work"/packs/*.tar.gz "$index"; do
   name=$(basename "$file")
