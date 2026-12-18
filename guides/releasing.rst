@@ -42,15 +42,18 @@ packs in CI. Before pushing the tag:
 
 .. code-block:: sh
 
-   # bump shard.yml and editors/vscode, commit and push dev first
+   # bump shard.yml and editors/vscode, commit and push main first
    tools/release-local.sh -j 4
    git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z
 
 The script builds the linux-x64 grammars whose sources changed since the previous
 release, creates the draft release and uploads their packs with the partial index
-``grammar-packs-linux-x64-local.json``. The tag build fails in ``assemble`` when that
-index is missing; it merges it with the CI packs, deletes it from the release and
-publishes. Grammar libraries built on a current distribution need only
+``grammar-packs-linux-x64-local.json``. When the pre-push hook starts it during
+``/project:ship``, it waits for ``origin/main`` and also accepts the release that
+``/project:ship`` has already published; repeated uploads are safe. The tag build
+fails in ``assemble`` when that index is missing; it merges it with the CI packs,
+deletes it from the release and publishes. Grammar libraries built on a current
+distribution need only
 ``GLIBC_2.14``, so they run on older ones.
 
 Version compatibility

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts tools/release-local.sh in the background when a vX.Y.Z tag of HEAD is pushed (as
-# /dev:ship does), so the linux-x64 grammar packs reach the draft release the workflow waits for.
+# /project:ship does), so the linux-x64 grammar packs reach the release the workflow waits for.
 # Enable with: git config core.hooksPath tools/git-hooks
 root=$(git rev-parse --show-toplevel)
 head=$(git rev-parse HEAD)
