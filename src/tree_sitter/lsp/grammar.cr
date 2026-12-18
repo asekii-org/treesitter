@@ -99,6 +99,9 @@ module TreeSitter::LSP
 
   # The grammars a server loaded, by name.
   class Languages
+    # Editors use shellscript for several incompatible shell dialects, so a recognized path is more specific.
+    private PATH_FIRST_LANGUAGE_IDS = %w(shellscript)
+
     # The directories searched for query files, first match first.
     getter directories : Array(String)
 
@@ -121,13 +124,16 @@ module TreeSitter::LSP
       end
     end
 
-    # Returns the possible grammar names for a document: its LSP language id first, then its path or first line.
+    # Returns the possible grammar names for a document: its path or first line first for generic shell language
+    # ids, otherwise its LSP language id first.
     def names_for_document(language_id : String, path : String, text : String) : Array(String)
-      {FileType.for_language_id(language_id), FileType.detect(path, text)}.to_a.compact.uniq
+      identified = FileType.for_language_id(language_id)
+      detected = FileType.detect(path, text)
+      names = language_id.in?(PATH_FIRST_LANGUAGE_IDS) ? {detected, identified} : {identified, detected}
+      names.to_a.compact.uniq
     end
 
-    # Returns the grammar for a document: the one its LSP language id names, else the one its path or first line
-    # detects (`FileType`).
+    # Returns the grammar for a document, using the first installed grammar from `#names_for_document`.
     def for_document(language_id : String, path : String, text : String) : Grammar?
       names_for_document(language_id, path, text).each do |name|
         self[name]?.try { |grammar| return grammar }

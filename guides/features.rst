@@ -59,7 +59,9 @@ Grammars and queries
 
 The grammar of a document is the one its language id names
 (``TreeSitter::FileType.for_language_id``), else the one its path or first
-line detects (``FileType.detect``). A document without an installed grammar
+line detects (``FileType.detect``). For the generic ``shellscript`` language
+id, path and first-line detection comes first because editors use that id for
+several incompatible shell dialects. A document without an installed grammar
 gets empty results.
 
 Grammars and queries are installed with
