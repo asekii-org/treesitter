@@ -94,7 +94,7 @@ export async function openGrammars($: EngineInterface, available: boolean): Prom
 // Starts a job from a button; a job that cannot show its row is not started, which a toast says.
 function launch($: EngineInterface, action: 'install' | 'update', words: readonly string[]): void {
   void startJob($, action, words).then(job => {
-    if (job === undefined) $.ui.toast(`treesitter-lsp: cannot show progress here; run /treesitter-lsp:${action} instead`)
+    if (job === undefined) $.ui.toast(`Cannot show progress here; run /treesitter-lsp:${action} instead.`)
   })
   $.ui.invalidate('ui.render')
 }
@@ -130,6 +130,8 @@ export function registerPane(on: On): void {
       })
     })
 
+    // A failed listing is explained by the note alone.
+    const failed = view.grammars.length === 0 && view.note !== ''
     const empty = view.loading
       ? 'Listing grammars…'
       : view.grammars.length === 0
@@ -159,10 +161,6 @@ export function registerPane(on: On): void {
             $.ui.invalidate('ui.render')
           },
         }),
-        ...(view.note === '' ? [] : [Text({ color: 'warning', children: [view.note] })]),
-        empty === undefined
-          ? Box({ flexDirection: 'column', children: rows })
-          : Text({ dimColor: true, children: [empty] }),
         Box({
           flexDirection: 'row',
           columnGap: 2,
@@ -183,6 +181,14 @@ export function registerPane(on: On): void {
             Button({ key: 'close', label: 'Close', role: 'dismiss', onPress: () => $.ui.close({ id: PANE }) }),
           ],
         }),
+        ...(view.note === '' ? [] : [Text({ color: 'warning', children: [view.note] })]),
+        ...(failed
+          ? []
+          : [
+              empty === undefined
+                ? Box({ flexDirection: 'column', children: rows })
+                : Text({ dimColor: true, children: [empty] }),
+            ]),
       ],
     })
   })

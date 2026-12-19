@@ -31,14 +31,13 @@ export async function checkServer($: EngineInterface): Promise<void> {
   if (serverMissing !== wasMissing) $.ui.invalidate('ui.render')
   if (wasMissing && !serverMissing) {
     // Claude Code does not retry a language server that failed to start.
-    $.ui.toast(`treesitter-lsp: ${COMMAND} starts now; run /reload-plugins or restart Claude Code to use it.`, {
+    $.ui.toast(`${COMMAND} starts now; run /reload-plugins to use it.`, {
       timeoutMs: TOAST_MS,
     })
   }
   if (serverMissing) {
     $.ui.toast(
-      `treesitter-lsp: ${COMMAND} is not on PATH or does not start; Tree-sitter diagnostics and navigation are off. ` +
-        'See guides/claude_code.rst to install it.',
+      `${COMMAND} is not on PATH or does not start; Tree-sitter diagnostics and navigation are off.`,
       { timeoutMs: TOAST_MS },
     )
   }
@@ -54,7 +53,7 @@ export async function grammarNotice($: EngineInterface, path: string): Promise<s
   try {
     if (!(await read($, WARNED)).includes(grammar)) {
       await update($, WARNED, list => [...list, grammar])
-      $.ui.toast(`treesitter-lsp: no ${grammar} grammar installed. Run /treesitter-lsp:install ${grammar}`, {
+      $.ui.toast(`No ${grammar} grammar installed. Run /treesitter-lsp:install ${grammar}`, {
         timeoutMs: TOAST_MS,
       })
     }
