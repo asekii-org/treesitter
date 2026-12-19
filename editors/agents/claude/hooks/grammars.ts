@@ -10,7 +10,7 @@ export type GrammarAction = 'list' | 'install' | 'update'
 
 const LIST_TIMEOUT_MS = 30_000
 // $.process.run's ceiling; installing every grammar downloads and verifies each archive.
-const INSTALL_TIMEOUT_MS = 600_000
+export const INSTALL_TIMEOUT_MS = 600_000
 
 // Read once per load; an install or update forgets the list.
 let installed: Promise<GrammarStatus[] | undefined> | undefined
@@ -18,6 +18,11 @@ let languages: Promise<Record<string, string>> | undefined
 
 export function run($: EngineInterface, args: readonly string[], timeoutMs = LIST_TIMEOUT_MS) {
   return $.process.run([COMMAND, ...args], { timeoutMs })
+}
+
+// Makes the next `installedGrammars` list them again, after an install or update.
+export function forgetInstalled(): void {
+  installed = undefined
 }
 
 // Never rejects: undefined when the server cannot list its grammars.
@@ -64,7 +69,7 @@ export async function grammarCommand($: EngineInterface, action: GrammarAction, 
   } catch (error) {
     return { text: `cannot run ${COMMAND}: ${error instanceof Error ? error.message : String(error)}`, exitCode: 127 }
   }
-  if (action !== 'list') installed = undefined
+  if (action !== 'list') forgetInstalled()
 
   if (action === 'list' && ran.exitCode === 0) {
     return { text: grammarReport(parseGrammars(ran.stdout) ?? []), exitCode: 0, isTextDisplayOnly: true }

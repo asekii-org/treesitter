@@ -49,23 +49,31 @@ Commands
    :header-rows: 1
 
    * - Command
-     - Runs
+     - Does
    * - ``/treesitter-lsp:grammars [--available]``
-     - ``treesitter-lsp grammar list``, shown as a table without a model turn
+     - opens a pane listing the installed grammars (with ``--available``, the
+       release's) with a filter and an Install, Update or Reinstall button per
+       grammar; *Show available* and *Update all* switch the list and update
+       every grammar
    * - ``/treesitter-lsp:install NAME... | --all [--force]``
-     - ``treesitter-lsp grammar install``
+     - runs ``treesitter-lsp grammar install`` in the background
    * - ``/treesitter-lsp:update [NAME...]``
-     - ``treesitter-lsp grammar update``
+     - runs ``treesitter-lsp grammar update`` in the background
 
-The mod runs them directly; without it (an older Claude Code) Claude runs
-them from the plugin's markdown commands.
+Installs and updates show a row in the transcript that turns green or red
+when they end, with the end of their output; the session stays usable
+meanwhile. Where Claude Code has no panes or rows, the commands print
+``treesitter-lsp grammar list`` as a table and run installs in the
+foreground instead. Without the mod (an older Claude Code) Claude runs them
+from the plugin's markdown commands.
 
 Notices
 -------
 
 Claude Code reports a language server that does not start only in its debug
-log. At session start the mod runs ``treesitter-lsp --version`` and shows a
-notice when it fails. When Claude edits or writes a file, or calls the ``LSP`` tool on one, whose
+log. At session start the mod runs ``treesitter-lsp --version``; when it
+fails, a notice and a row above the prompt say so, the row with a link to
+this guide, *Check again* (after installing) and *Hide*. When Claude edits or writes a file, or calls the ``LSP`` tool on one, whose
 grammar is in ``.lsp.json`` but not installed, the mod shows a notice once
 per grammar naming ``/treesitter-lsp:install`` and tells Claude why the
 file's LSP results are empty.

@@ -20,12 +20,15 @@ export function isServerMissing(): boolean {
 
 // Runs `treesitter-lsp --version`, and tells the person when it cannot start. Never rejects.
 export async function checkServer($: EngineInterface): Promise<void> {
+  const wasMissing = serverMissing
   try {
     const { exitCode } = await run($, ['--version'])
     serverMissing = exitCode !== 0
   } catch {
     serverMissing = true
   }
+  // The band above the prompt follows the result.
+  if (serverMissing !== wasMissing) $.ui.invalidate('ui.render')
   if (serverMissing) {
     $.ui.toast(
       `treesitter-lsp: ${COMMAND} is not on PATH or does not start; Tree-sitter diagnostics and navigation are off. ` +

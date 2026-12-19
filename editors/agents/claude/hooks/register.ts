@@ -1,13 +1,17 @@
 // Claude mod for treesitter-lsp. The language server itself comes from .lsp.json; the mod adds what an LSP plugin
 // cannot: a notice when the server or a file's grammar is missing (Claude Code logs both only under --debug), grammar
-// commands answered without a model turn, and LSP answers for files without an extension (lsp.ts).
+// commands answered without a model turn (a pane, and progress rows for installs), and LSP answers for files without
+// an extension (lsp.ts).
 
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Settings } from '../../shared/client.ts'
+import { registerBand } from './band'
 import { COMMAND, type GrammarAction, grammarCommand, installedGrammars } from './grammars'
+import { registerJobs, startJob } from './jobs'
 import { answer, answersFor } from './lsp'
 import { checkServer, grammarNotice, isServerMissing } from './notices'
+import { openGrammars, registerPane } from './pane'
 
 const ACTIONS: Record<string, GrammarAction> = {
   'treesitter-lsp:grammars': 'list',
@@ -36,8 +40,21 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  registerBand(on)
+  registerJobs(on)
+  registerPane(on)
+
+  // The pane and the progress rows where Claude Code can show them; the command's text otherwise.
   for (const [command, action] of Object.entries(ACTIONS)) {
-    on('command.run', { command }, ($, e) => grammarCommand($, action, e.args)).catch(passOn)
+    on('command.run', { command }, async ($, e) => {
+      const words = e.args.split(/\s+/).filter(word => word !== '')
+      if (action === 'list') {
+        if (await openGrammars($, words.includes('--available'))) return {}
+      } else if (action === 'update' || words.length > 0) {
+        if ((await startJob($, action, words)) !== undefined) return {}
+      }
+      return grammarCommand($, action, e.args)
+    }).catch(passOn)
   }
 
   on('tool.call', { tool: 'LSP' }, async ($, e, next) => {

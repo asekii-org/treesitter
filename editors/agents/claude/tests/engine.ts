@@ -16,6 +16,9 @@ export type Fake = {
   received: string[]
   // Argument vectors of every `$.process.open`.
   opened: string[][]
+  // Ids of every pane opened and every row placed.
+  panes: string[]
+  placed: string[]
 }
 
 export type Options = {
@@ -27,13 +30,16 @@ export type Options = {
   files?: Record<string, string>
   // Results of the fake server by method.
   answers?: Record<string, unknown>
+  // Whether panes and placed rows show; false stands for a surface without them.
+  ui?: boolean
 }
 
 export const typed = (command: string, args = '') =>
   ({ command, args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } }) as const
 
 export function engine(on: On, options: Options = {}): Fake {
-  const fake: Fake = { ran: [], toasts: [], received: [], opened: [] }
+  const fake: Fake = { ran: [], toasts: [], received: [], opened: [], panes: [], placed: [] }
+  const shown = options.ui ?? true
   const files: Record<string, string> = { '/plugin/.lsp.json': LSP_JSON, ...options.files }
   const reader = new Reader()
   const queue: string[] = []
@@ -46,6 +52,16 @@ export function engine(on: On, options: Options = {}): Fake {
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/work' }))
+  on('ui.open', (_, e) => {
+    if (shown) fake.panes.push(e.id)
+    return { value: shown ? { isPlaced: true } : { isPlaced: false, reason: 'unsupported' } }
+  })
+  on('ui.close', () => ({ value: undefined }))
+  on('ui.place', (_, e) => {
+    if (shown) fake.placed.push(e.id)
+    return { value: shown ? { isPlaced: true, requestId: e.id } : { isPlaced: false, reason: 'unsupported' } }
+  })
+  on('ui.invalidate', () => ({ value: undefined }))
   on('ui.toast', (_, e) => {
     fake.toasts.push(String(e.text))
     return { value: undefined }

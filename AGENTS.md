@@ -280,8 +280,12 @@ agents: `.claude-plugin/plugin.json` + `.lsp.json` + `claude/` (Claude Code plug
   properties) is unusable. `shared/` also runs in the Claude mod, which has no Node: no `node:` imports, `Buffer`,
   `setTimeout` or `process`; host services come through `Host` (`spawn`, `readFile`, `sleep`).
 - The mod's grammar commands are `command.run` hooks on the markdown commands `claude/commands/*.md`
-  (`/treesitter-lsp:grammars|install|update`); a mod command name cannot hold the plugin prefix. Missing-server and
-  missing-grammar notices are toasts; a grammar is warned once per transcript (`$.state` `treesitter-lsp.warned`).
+  (`/treesitter-lsp:grammars|install|update`); a mod command name cannot hold the plugin prefix. `grammars` opens the
+  pane `treesitter-grammars` (`claude/hooks/pane.ts`); install and update run in the background with a `Placed` row
+  (`jobs.ts`); when `$.ui.open`/`$.ui.place` report `isPlaced: false` the command answers with text in the
+  foreground. Mounted drawings in tests need `ui.redraw()` after a state change. Missing-server and missing-grammar
+  notices are toasts; a missing server also gets an `AbovePrompt` band (`band.ts`) until hidden for the load; a
+  grammar is warned once per transcript (`$.state` `treesitter-lsp.warned`).
 - `editors/agents/.claude-plugin/types/` is written by Claude Code when it loads the mod and is ignored by git.
 - `/project:ship` bumps only the root `package.json`, `shard.yml` and `.claude-plugin/plugin.json`, so
   `editors/agents/.claude-plugin/plugin.json` keeps its version until it is listed in `version_files`.

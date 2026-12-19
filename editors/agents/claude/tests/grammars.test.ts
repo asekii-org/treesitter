@@ -5,7 +5,7 @@ import { engine, typed } from './engine'
 const PYTHON = { name: 'python', status: 'installed', installed: 'abc123', platform: 'linux-x64', dependencies: [] }
 
 test('/treesitter-lsp:grammars lists the grammars without a turn', async ($, on) => {
-  engine(on, { grammars: [PYTHON, { name: 'lua', status: 'broken' }] })
+  engine(on, { grammars: [PYTHON, { name: 'lua', status: 'broken' }], ui: false })
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
 
   const run = await $.command.run(typed('treesitter-lsp:grammars'))
@@ -14,7 +14,7 @@ test('/treesitter-lsp:grammars lists the grammars without a turn', async ($, on)
 })
 
 test('/treesitter-lsp:grammars --available asks for the installable ones', async ($, on) => {
-  const fake = engine(on, { grammars: [] })
+  const fake = engine(on, { grammars: [], ui: false })
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
 
   await $.command.run(typed('treesitter-lsp:grammars', '--available'))
@@ -22,7 +22,7 @@ test('/treesitter-lsp:grammars --available asks for the installable ones', async
 })
 
 test('/treesitter-lsp:install runs the install with its names', async ($, on) => {
-  const fake = engine(on, { grammars: [] })
+  const fake = engine(on, { grammars: [], ui: false })
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
 
   const run = await $.command.run(typed('treesitter-lsp:install', 'python  lua'))
@@ -42,7 +42,7 @@ test('/treesitter-lsp:install without names prints its usage', async ($, on) => 
 })
 
 test('/treesitter-lsp:update runs the update', async ($, on) => {
-  const fake = engine(on, { grammars: [] })
+  const fake = engine(on, { grammars: [], ui: false })
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
 
   await $.command.run(typed('treesitter-lsp:update'))
@@ -50,7 +50,7 @@ test('/treesitter-lsp:update runs the update', async ($, on) => {
 })
 
 test('a grammar command without the server says so', async ($, on) => {
-  engine(on, { missing: true })
+  engine(on, { missing: true, ui: false })
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
 
   const run = await $.command.run(typed('treesitter-lsp:update'))
