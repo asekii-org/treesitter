@@ -1,0 +1,13 @@
+{
+  "name": "treesitter-lsp-agents",
+  "private": true,
+  "description": "treesitter-lsp for coding agents: the Claude Code plugin and mod, and the pi extension",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node pi/tests/run.ts && claude plugin test ."
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}

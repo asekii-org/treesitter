@@ -234,9 +234,12 @@ treesitter-lsp grammar update [NAME...] [--index URL]
 `TreeSitter::LSP::Server.new(input, output, query_directories)` answers LSP over a pair of IOs; `#run` returns 0
 after a `shutdown` request, else 1. Features come from installed queries, not language code; the feature table and
 editor setup are in `guides/features.rst`, `guides/vscode.rst`, `guides/claude_code.rst` and `guides/pi.rst`. Editor
-clients: `editors/vscode` (VSCodium/VS Code, `vscode-languageclient`), `editors/claude-code` (Claude Code plugin,
-listed by `.claude-plugin/marketplace.json`) and `editors/pi` (pi extension; the root `package.json` is its pi
-package manifest).
+clients: `editors/vscode` (VSCodium/VS Code, `vscode-languageclient`) and `editors/agents`, one package for both
+agents: `.claude-plugin/plugin.json` + `.lsp.json` + `claude/` (Claude Code plugin and mod, listed by the root
+`.claude-plugin/marketplace.json`), `pi/` (pi extension; the root `package.json` is its pi package manifest),
+`shared/` (host-independent LSP client, navigation formatting, grammar table) and `skills/treesitter-queries`
+(both). Checks: `node editors/agents/pi/tests/run.ts` from the root; `claude plugin validate .` and
+`claude plugin test .` in `editors/agents`.
 
 ### Language server gotchas
 
@@ -261,8 +264,9 @@ package manifest).
   with the pattern's `(#set! message "...")`, whatever `initializationOptions.diagnostics` says; the pi extension
   reports both kinds as problems.
 - The Claude Code plugin's `.lsp.json` covers the extensions `FileType` knows for the grammars of `tools/grammars.yml`, installed or not. Claude Code picks a server by file extension only (a `.bashrc` has none),
-  so whole filenames (`Makefile`, `.bashrc`) and shebang files are unreachable there. Regenerate it with
-  `crystal run editors/claude-code/generate.cr` from the repository root; it skips the official LSP plugins'
+  so the mod (`claude/hooks/lsp.ts`) answers `LSP` tool calls for files without an extension from its own server
+  (`$.process.open`), except `workspaceSymbol`. Regenerate it with
+  `crystal run editors/agents/generate.cr` from the repository root; it skips the official LSP plugins'
   extensions unless `--include .EXT`.
 - Semantic token types come from `SemanticTokens::MAP`. A highlight name with no entry, or one mapped to `nil` (punctuation), produces no token.
 - VS Code shows the semantic tokens of the best-matching provider only, so a language extension's provider hides the client's. The client's exports have `semanticTokens(document)` (absolute `[line, column, length, typeName, modifierNames]`, or `undefined`) for such an extension to merge; see `guides/vscode.rst`.
@@ -271,8 +275,20 @@ package manifest).
   every request, with an empty `languageId` so the server detects the grammar from the path and first line. Positions
   are UTF-16 (JavaScript string indices), the server's default. Its settings are environment variables
   (`TREESITTER_LSP`, `TREESITTER_LSP_QUERIES`): pi settings have no extension keys.
-- `editors/pi` runs under pi's jiti and under Node's type stripping (`test/run.ts`): imports keep the `.ts` extension,
-  types are imported with `import type`, and TypeScript-only syntax (enums, parameter properties) is unusable.
+- `editors/agents/pi` and `shared` run under pi's jiti and under Node's type stripping (`pi/tests/run.ts`): imports
+  keep the `.ts` extension, types are imported with `import type`, and TypeScript-only syntax (enums, parameter
+  properties) is unusable. `shared/` also runs in the Claude mod, which has no Node: no `node:` imports, `Buffer`,
+  `setTimeout` or `process`; host services come through `Host` (`spawn`, `readFile`, `sleep`).
+- The mod's grammar commands are `command.run` hooks on the markdown commands `claude/commands/*.md`
+  (`/treesitter-lsp:grammars|install|update`); a mod command name cannot hold the plugin prefix. `grammars` opens the
+  pane `treesitter-grammars` (`claude/hooks/pane.ts`); install and update run in the background with a `Placed` row
+  (`jobs.ts`); when `$.ui.open`/`$.ui.place` report `isPlaced: false` the command answers with text in the
+  foreground. Mounted drawings in tests need `ui.redraw()` after a state change. Missing-server and missing-grammar
+  notices are toasts; a missing server also gets an `AbovePrompt` band (`band.ts`) until hidden for the load; a
+  grammar is warned once per transcript (`$.state` `treesitter-lsp.warned`).
+- `editors/agents/.claude-plugin/types/` is written by Claude Code when it loads the mod and is ignored by git.
+- `/project:ship` bumps only the root `package.json`, `shard.yml` and `.claude-plugin/plugin.json`, so
+  `editors/agents/.claude-plugin/plugin.json` keeps its version until it is listed in `version_files`.
 - `require "treesitter/fixture"` compiles the bundled json grammar for specs of a server.
 
 ## Extension points (`:nodoc:` but reachable)

@@ -15,3 +15,4 @@ shard.lock
 /editors/vscode/*.vsix
 /editors/vscode/dist/
 /editors/vscode/bin/
+/editors/agents/.claude-plugin/types/

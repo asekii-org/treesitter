@@ -1,13 +1,14 @@
-// editors/pi/test/run.ts: checks the pi extension against bin/treesitter-lsp on a temporary Python workspace.
-// Run from the repository root: node editors/pi/test/run.ts (needs the python grammar and its queries installed).
+// editors/agents/pi/tests/run.ts: checks the pi extension against bin/treesitter-lsp on a temporary Python workspace.
+// Run from the repository root: node editors/agents/pi/tests/run.ts (needs the python grammar and its queries
+// installed).
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
-import extension from "../index.ts";
+import extension from "../extensions/index.ts";
 
-type Handler = (event: any, ctx: { cwd: string }) => Promise<any>;
+type Handler = (event: any, ctx: object) => Promise<any>;
 
 interface Tool {
   name: string;
@@ -34,11 +35,17 @@ process.env.TREESITTER_LSP ??= resolve("bin/treesitter-lsp");
 const root = mkdtempSync(join(tmpdir(), "treesitter-lsp-pi-"));
 const handlers = new Map<string, Handler>();
 const tools = new Map<string, Tool>();
+const commands = new Map<string, { handler(args: string, ctx: object): Promise<void> }>();
+const messages: string[] = [];
+const notices: string[] = [];
 extension({
   on: (name: string, handler: Handler) => handlers.set(name, handler),
   registerTool: (tool: Tool) => tools.set(tool.name, tool),
+  registerCommand: (name: string, command: { handler(args: string, ctx: object): Promise<void> }) =>
+    commands.set(name, command),
+  sendMessage: (message: { content: string }) => messages.push(message.content),
 } as any);
-const ctx = { cwd: root };
+const ctx = { cwd: root, hasUI: true, ui: { notify: (text: string) => notices.push(text) } };
 
 async function run(name: string, params: object): Promise<string> {
   const result = await tools.get(name)!.execute("call", params, undefined, undefined, ctx);
@@ -65,6 +72,20 @@ after(async () => {
 test("registers the tools", () => {
   assert.deepEqual([...tools.keys()].sort(),
     ["ts_calls", "ts_definition", "ts_hover", "ts_outline", "ts_references", "ts_symbols"]);
+});
+
+test("registers the grammar commands", () => {
+  assert.deepEqual([...commands.keys()].sort(), ["treesitter-grammars", "treesitter-install", "treesitter-update"]);
+});
+
+test("the server starts without a notice", async () => {
+  await handlers.get("session_start")!({ reason: "startup" }, ctx);
+  assert.deepEqual(notices, []);
+});
+
+test("treesitter-grammars lists the python grammar", async () => {
+  await commands.get("treesitter-grammars")!.handler("", ctx);
+  assert.match(messages.at(-1) ?? "", /^python\s/m);
 });
 
 test("ts_outline lists the definitions with their lines", async () => {
@@ -114,4 +135,5 @@ test("an edit that fixes the syntax leaves the result unchanged", async () => {
 
 test("a file without a grammar gets no errors", async () => {
   assert.equal(await edited("notes.unknown-extension", "def ("), undefined);
+  assert.deepEqual(notices, []);
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.0] - 2026-12-19
+
+### Added
+
+- editors: merge pi and Claude plugins into editors/agents
+
 ## [0.11.2] - 2026-12-18
 
 ### Fixed
