@@ -7,7 +7,7 @@
 shard.lock
 *.dwarf
 /ext/*.o
-/.claude/settings.local.json
+/.claude/
 /.pi/
 /spec/fixtures/*/scanner.c.o
 /editors/vscode/node_modules/
