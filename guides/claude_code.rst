@@ -62,7 +62,7 @@ Commands
 
 Installs and updates show a row in the transcript that turns green or red
 when they end, with the end of their output; the session stays usable
-meanwhile. Where Claude Code has no panes or rows, the commands print
+meanwhile. They run one at a time, in the order started. Where Claude Code has no panes or rows, the commands print
 ``treesitter-lsp grammar list`` as a table and run installs in the
 foreground instead. Without the mod (an older Claude Code) Claude runs them
 from the plugin's markdown commands.
@@ -73,7 +73,9 @@ Notices
 Claude Code reports a language server that does not start only in its debug
 log. At session start the mod runs ``treesitter-lsp --version``; when it
 fails, a notice and a row above the prompt say so, the row with a link to
-this guide, *Check again* (after installing) and *Hide*. When Claude edits or writes a file, or calls the ``LSP`` tool on one, whose
+this guide, *Check again* (after installing) and *Hide*. Claude Code does
+not retry a language server that failed to start: after installing, run
+``/reload-plugins`` or restart Claude Code. When Claude edits or writes a file, or calls the ``LSP`` tool on one, whose
 grammar is in ``.lsp.json`` but not installed, the mod shows a notice once
 per grammar naming ``/treesitter-lsp:install`` and tells Claude why the
 file's LSP results are empty.

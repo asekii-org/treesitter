@@ -29,6 +29,12 @@ export async function checkServer($: EngineInterface): Promise<void> {
   }
   // The band above the prompt follows the result.
   if (serverMissing !== wasMissing) $.ui.invalidate('ui.render')
+  if (wasMissing && !serverMissing) {
+    // Claude Code does not retry a language server that failed to start.
+    $.ui.toast(`treesitter-lsp: ${COMMAND} starts now; run /reload-plugins or restart Claude Code to use it.`, {
+      timeoutMs: TOAST_MS,
+    })
+  }
   if (serverMissing) {
     $.ui.toast(
       `treesitter-lsp: ${COMMAND} is not on PATH or does not start; Tree-sitter diagnostics and navigation are off. ` +

@@ -149,3 +149,63 @@ test('a running server shows no band', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /not on PATH/ })).toBeUndefined()
   await ui.unmount()
 })
+
+test('a row from before a reload is not drawn as a new job', async ($, on) => {
+  const fake = engine(on, { grammars: [] })
+  on('ui.render', { component: 'Placed', plugin: '*' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return Text({ children: ['older row'] })
+  })
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  await $.command.run(typed('treesitter-lsp:install', 'python'))
+  await settle()
+
+  expect(fake.placed[0]).not.toBe('grammar-job-1')
+  const row = await $.ui.mount(placed('grammar-job-1'))
+  expect((await row.find({ type: 'Text', text: /older row/ }))?.text).toBe('older row')
+  await row.unmount()
+})
+
+test('jobs run one at a time and an update without names covers every grammar', async ($, on) => {
+  let release = () => {}
+  const hold = new Promise<void>(resolve => (release = resolve))
+  const fake = engine(on, { grammars: [PYTHON, LUA, RUBY], hold })
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  await $.command.run(typed('treesitter-lsp:grammars'))
+  await settle()
+
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'update-all' })
+  await settle()
+  await ui.redraw()
+  expect(await ui.find({ type: 'Button', key: 'act-ruby' })).toBeUndefined()
+  await ui.unmount()
+
+  await $.command.run(typed('treesitter-lsp:install', 'ruby'))
+  await settle()
+  const runs = () => fake.ran.filter(argv => argv[1] === 'grammar' && argv[2] !== 'list')
+  expect(runs()).toEqual([['treesitter-lsp', 'grammar', 'update']])
+
+  release()
+  await settle()
+  expect(runs()).toEqual([
+    ['treesitter-lsp', 'grammar', 'update'],
+    ['treesitter-lsp', 'grammar', 'install', 'ruby'],
+  ])
+})
+
+test('a server found by Check again asks for a reload', async ($, on) => {
+  const options = { missing: true }
+  const fake = engine(on, options)
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  await settle()
+
+  options.missing = false
+  const ui = await $.ui.mount(BAND)
+  await ui.press({ key: 'check', plugin: 'treesitter-lsp' })
+  await settle()
+  await ui.redraw()
+  expect(await ui.find({ type: 'Text', text: /not on PATH/ })).toBeUndefined()
+  expect(fake.toasts.at(-1)).toContain('/reload-plugins')
+  await ui.unmount()
+})

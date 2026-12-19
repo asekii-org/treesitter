@@ -49,9 +49,9 @@ export const register: Register = (on, options) => {
     on('command.run', { command }, async ($, e) => {
       const words = e.args.split(/\s+/).filter(word => word !== '')
       if (action === 'list') {
-        if (await openGrammars($, words.includes('--available'))) return {}
+        if (await openGrammars($, words.includes('--available'))) return { isTextDisplayOnly: true }
       } else if (action === 'update' || words.length > 0) {
-        if ((await startJob($, action, words)) !== undefined) return {}
+        if ((await startJob($, action, words)) !== undefined) return { isTextDisplayOnly: true }
       }
       return grammarCommand($, action, e.args)
     }).catch(passOn)

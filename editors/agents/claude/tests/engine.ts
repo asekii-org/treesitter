@@ -32,6 +32,8 @@ export type Options = {
   answers?: Record<string, unknown>
   // Whether panes and placed rows show; false stands for a surface without them.
   ui?: boolean
+  // Holds every install and update until it settles.
+  hold?: Promise<void>
 }
 
 export const typed = (command: string, args = '') =>
@@ -66,10 +68,12 @@ export function engine(on: On, options: Options = {}): Fake {
     fake.toasts.push(String(e.text))
     return { value: undefined }
   })
-  on('process.run', (_, e) => {
+  on('clock.now', () => ({ value: 1_700_000_000_000 }))
+  on('process.run', async (_, e) => {
     fake.ran.push([...e.argv])
     if (options.missing) return { deny: 'spawn treesitter-lsp ENOENT' }
     const list = e.argv[1] === 'grammar' && e.argv[2] === 'list'
+    if (e.argv[1] === 'grammar' && !list) await options.hold
     const failed = list && options.grammars === undefined
     const stdout = list ? JSON.stringify(options.grammars ?? []) : `${e.argv.slice(1).join(' ')} done\n`
     return {
