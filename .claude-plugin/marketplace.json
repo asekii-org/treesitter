@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "treesitter-lsp",
-      "source": "./editors/claude-code",
+      "source": "./editors/agents",
       "description": "Diagnostics, symbols, cross-file definitions and references, hovers and call hierarchy for every installed Tree-sitter grammar"
     }
   ]

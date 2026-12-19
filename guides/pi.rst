@@ -7,7 +7,7 @@ pi
 Installing
 ----------
 
-``editors/pi`` is a `pi <https://pi.dev>`__ extension that runs
+``editors/agents/pi`` is a `pi <https://pi.dev>`__ extension that runs
 ``treesitter-lsp`` for the files the agent works on. Install the standalone
 server (Linux x64 and arm64 releases only for now):
 
@@ -90,6 +90,19 @@ Locations are ``path:line:column`` (1-based, the column in UTF-16 units)
 followed by the text of their line. Results longer than 2000 lines or 50 KiB
 are cut. See `features <features.rst>`__ for what each request finds.
 
+Commands and notices
+--------------------
+
+``/treesitter-grammars [--available]``, ``/treesitter-install NAME... |
+--all`` and ``/treesitter-update [NAME...]`` run ``treesitter-lsp grammar
+list``, ``install`` and ``update`` and show the output in the session
+without a model turn. At session start the extension warns when the server
+does not start; after an edit of a file whose grammar is known but not
+installed it warns once per grammar.
+
+The package also holds the ``treesitter-queries`` skill, for writing the
+query files the server reads.
+
 Problems after edits
 --------------------
 
@@ -113,7 +126,7 @@ Checks
 
 .. code-block:: sh
 
-   node editors/pi/test/run.ts
+   node editors/agents/pi/tests/run.ts
 
 runs the extension with a stand-in pi against ``bin/treesitter-lsp`` (or
 ``TREESITTER_LSP``) on a temporary Python workspace. It needs Node.js 22.18

@@ -2,7 +2,7 @@
   "name": "treesitter-lsp",
   "displayName": "Tree-sitter LSP",
   "version": "0.1.0",
-  "description": "Diagnostics, symbols, cross-file definitions and references, hovers and call hierarchy for every installed Tree-sitter grammar",
+  "description": "Diagnostics, symbols, cross-file definitions and references, hovers and call hierarchy for every installed Tree-sitter grammar, with grammar commands and notices",
   "author": {
     "name": "shpeckman"
   },
@@ -23,5 +23,8 @@
       "description": "Severity of syntax-error diagnostics: error, warning, information, hint or off (optional, default error)",
       "default": ""
     }
-  }
+  },
+  "commands": "./claude/commands/",
+  "hooks": "./claude/hooks/hooks.json",
+  "types": "./claude/types/index.d.ts"
 }

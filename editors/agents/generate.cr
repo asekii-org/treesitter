@@ -1,11 +1,11 @@
-# editors/claude-code/generate.cr
+# editors/agents/generate.cr
 #
 # Writes the plugin's `.lsp.json`: every file extension of each grammar of the registry
 # (`tools/grammars.yml`) that `FileType` knows, mapped to the grammar `FileType.detect` picks for it, except the
 # extensions an official Claude Code LSP plugin serves. The result does not depend on the grammars installed here: the
 # server answers files whose grammar is missing with empty results.
 #
-#   crystal run editors/claude-code/generate.cr -- [--output FILE] [--exclude .EXT]... [--include .EXT]...
+#   crystal run editors/agents/generate.cr -- [--output FILE] [--exclude .EXT]... [--include .EXT]...
 
 require "json"
 require "option_parser"
@@ -21,7 +21,7 @@ OFFICIAL = %w(.c .h .cpp .cc .cxx .hpp .hxx .C .H .cs .go .java .kt .kts .lua .p
 output = Path[__DIR__, ".lsp.json"].to_s
 excluded = OFFICIAL.to_set
 OptionParser.parse do |parser|
-  parser.banner = "Usage: crystal run editors/claude-code/generate.cr -- [options]"
+  parser.banner = "Usage: crystal run editors/agents/generate.cr -- [options]"
   parser.on("-o FILE", "--output FILE", "Write to FILE (default #{output}; - for standard output)") { |file| output = file }
   parser.on("-x EXT", "--exclude EXT", "Leave out the extension EXT, such as .md (repeatable)") do |extension|
     excluded << (extension.starts_with?('.') ? extension : ".#{extension}")
