@@ -107,6 +107,12 @@
   (#strip! @doc "^\\(\\*+\\s*|\\s*\\*+\\)$")
 )
 
+(
+  (comment)? @doc .
+  (value_specification (value_name) @name) @definition.function
+  (#strip! @doc "^\\(\\*+\\s*|\\s*\\*+\\)$")
+)
+
 (application_expression
   function: (value_path (value_name) @name)
 ) @reference.call
