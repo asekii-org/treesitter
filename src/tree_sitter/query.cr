@@ -332,6 +332,7 @@ module TreeSitter
         @timed_out = deadline.try(&.hit?) || false
         @exceeded_match_limit = LibTreeSitter.ts_query_cursor_did_exceed_match_limit(cursor)
         LibTreeSitter.ts_query_cursor_delete(cursor)
+        TreeSitter.keep_alive(node.tree)
       end
     end
 

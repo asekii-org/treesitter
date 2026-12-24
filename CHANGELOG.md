@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.2] - 2026-12-24
+
+### Fixed
+
+- keep trees alive during native calls
+
 ## [0.12.1] - 2026-12-24
 
 ### Fixed
