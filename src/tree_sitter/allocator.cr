@@ -64,4 +64,15 @@ module TreeSitter
   def self.allocating : Nil
     @@allocated = true
   end
+
+  # :nodoc:
+  # Keeps *object* from being collected before this point. C calls only see pointers the GC does not follow, so without
+  # it the optimizer may drop the last reference, and the finalizer free the memory, while C still reads it.
+  @[AlwaysInline]
+  def self.keep_alive(object : Reference) : Nil
+    {% unless flag?(:interpreted) %}
+      address = object.as(Void*)
+      asm("" :: "r"(address) :: "volatile")
+    {% end %}
+  end
 end

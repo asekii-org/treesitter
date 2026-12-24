@@ -31,6 +31,7 @@ module TreeSitter
     def edit(edit : Edit) : Nil
       raw = edit.to_lib
       LibTreeSitter.ts_tree_edit(@pointer, pointerof(raw))
+      TreeSitter.keep_alive(self)
     end
 
     # Where the syntax differs between *old*, edited to match this tree's text, and this tree. Text edited without a
@@ -38,6 +39,8 @@ module TreeSitter
     def changed_regions(old : Tree) : Array(Region)
       count = 0_u32
       pointer = LibTreeSitter.ts_tree_get_changed_ranges(old, @pointer, pointerof(count))
+      TreeSitter.keep_alive(old)
+      TreeSitter.keep_alive(self)
       take_regions(pointer, count)
     end
 
@@ -46,18 +49,22 @@ module TreeSitter
     def included_regions : Array(Region)
       count = 0_u32
       pointer = LibTreeSitter.ts_tree_included_ranges(@pointer, pointerof(count))
+      TreeSitter.keep_alive(self)
       take_regions(pointer, count)
     end
 
     # An independent copy, cheap to make, for use on another fiber or as a snapshot.
     def copy : Tree
-      Tree.new(LibTreeSitter.ts_tree_copy(@pointer), @language)
+      pointer = LibTreeSitter.ts_tree_copy(@pointer)
+      TreeSitter.keep_alive(self)
+      Tree.new(pointer, @language)
     end
 
     # Writes the tree as a Graphviz DOT graph to *file*.
     def print_dot_graph(file : IO::FileDescriptor) : Nil
       file.flush
       LibTreeSitter.ts_tree_print_dot_graph(@pointer, file.fd)
+      TreeSitter.keep_alive(self)
     end
 
     # :nodoc:

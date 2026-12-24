@@ -54,7 +54,8 @@ module TreeSitter
 
     # Parses *text*, reusing the unchanged parts of *old_tree*.
     def parse(text : String, old_tree : Tree? = nil) : Tree
-      tree(LibTreeSitter.ts_parser_parse_string(@pointer, old(old_tree), text, text.bytesize.to_u32))
+      pointer = LibTreeSitter.ts_parser_parse_string(@pointer, old(old_tree), text, text.bytesize.to_u32)
+      tree(pointer, old_tree)
     end
 
     # Parses *text* in *encoding*, reusing the unchanged parts of *old_tree*.
@@ -64,7 +65,8 @@ module TreeSitter
     # ```
     def parse(text : Bytes, old_tree : Tree? = nil, *, encoding : Encoding = Encoding::UTF8) : Tree
       raw = LibTreeSitter::InputEncoding.new(encoding.value)
-      tree(LibTreeSitter.ts_parser_parse_string_encoding(@pointer, old(old_tree), text, text.size.to_u32, raw))
+      pointer = LibTreeSitter.ts_parser_parse_string_encoding(@pointer, old(old_tree), text, text.size.to_u32, raw)
+      tree(pointer, old_tree)
     end
 
     # Parses text read in chunks: the block gets a byte offset and its `Point` and returns the bytes from there (any
@@ -76,7 +78,8 @@ module TreeSitter
     # ```
     def parse(old_tree : Tree? = nil, *, encoding : Encoding = Encoding::UTF8, &read : Int32, Point -> Bytes) : Tree
       reader = Reader.new(read)
-      tree(LibTreeSitter.ts_parser_parse(@pointer, old(old_tree), input(reader, encoding)))
+      pointer = LibTreeSitter.ts_parser_parse(@pointer, old(old_tree), input(reader, encoding))
+      tree(pointer, old_tree)
     end
 
     # Parses chunks like `parse(old_tree, &read)` in a custom encoding that *decoder* reads.
@@ -87,7 +90,8 @@ module TreeSitter
     # ```
     def parse(old_tree : Tree? = nil, *, decoder : Decoder, &read : Int32, Point -> Bytes) : Tree
       reader = Reader.new(read, decoder)
-      tree(LibTreeSitter.ts_parser_parse(@pointer, old(old_tree), input(reader, nil)))
+      pointer = LibTreeSitter.ts_parser_parse(@pointer, old(old_tree), input(reader, nil))
+      tree(pointer, old_tree)
     end
 
     # Parses like `parse(old_tree, &read)`, asking *cancel* with the byte reached as it goes; returns `nil` when
@@ -102,6 +106,7 @@ module TreeSitter
           Box(Int32 -> Bool).unbox(state.value.payload).call(state.value.current_byte_offset.to_i)
         })
       pointer = LibTreeSitter.ts_parser_parse_with_options(@pointer, old(old_tree), input(reader, encoding), options)
+      keep_alive(old_tree)
       @cancel_box = Pointer(Void).null
       return Tree.new(pointer, @language) unless pointer.null?
       LibTreeSitter.ts_parser_reset(@pointer)
@@ -206,7 +211,13 @@ module TreeSitter
         })
     end
 
-    private def tree(pointer : Void*) : Tree
+    private def keep_alive(old_tree : Tree?) : Nil
+      TreeSitter.keep_alive(old_tree) if old_tree
+    end
+
+    # The tree a parse that reused *old_tree* gave.
+    private def tree(pointer : Void*, old_tree : Tree?) : Tree
+      keep_alive(old_tree)
       raise Error.new("parse did not finish") if pointer.null?
       Tree.new(pointer, @language)
     end

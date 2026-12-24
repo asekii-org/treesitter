@@ -16,19 +16,19 @@ module TreeSitter
 
     # The grammar's name for this kind of node (`"pair"`, `","`, `"ERROR"`).
     def type : String
-      String.new(LibTreeSitter.ts_node_type(@raw))
+      String.new(kept(LibTreeSitter.ts_node_type(@raw)))
     end
 
     # Byte offset where the node starts.
     @[AlwaysInline]
     def start_byte : Int32
-      LibTreeSitter.ts_node_start_byte(@raw).to_i
+      kept(LibTreeSitter.ts_node_start_byte(@raw)).to_i
     end
 
     # Byte offset where the node ends (exclusive).
     @[AlwaysInline]
     def end_byte : Int32
-      LibTreeSitter.ts_node_end_byte(@raw).to_i
+      kept(LibTreeSitter.ts_node_end_byte(@raw)).to_i
     end
 
     # The node's bytes as an exclusive range.
@@ -38,12 +38,12 @@ module TreeSitter
 
     # Where the node starts.
     def start_point : Point
-      Point.of(LibTreeSitter.ts_node_start_point(@raw))
+      Point.of(kept(LibTreeSitter.ts_node_start_point(@raw)))
     end
 
     # Where the node ends.
     def end_point : Point
-      Point.of(LibTreeSitter.ts_node_end_point(@raw))
+      Point.of(kept(LibTreeSitter.ts_node_end_point(@raw)))
     end
 
     # The node's bytes and points as a `Region`, for `Parser#included_regions=`.
@@ -53,27 +53,27 @@ module TreeSitter
 
     # Whether the grammar names this node (rules, not anonymous tokens such as `","`).
     def named? : Bool
-      LibTreeSitter.ts_node_is_named(@raw)
+      kept(LibTreeSitter.ts_node_is_named(@raw))
     end
 
     # Whether the parser inserted this zero-width node to recover from an error.
     def missing? : Bool
-      LibTreeSitter.ts_node_is_missing(@raw)
+      kept(LibTreeSitter.ts_node_is_missing(@raw))
     end
 
     # Whether this node is extra, such as a comment, which may appear anywhere.
     def extra? : Bool
-      LibTreeSitter.ts_node_is_extra(@raw)
+      kept(LibTreeSitter.ts_node_is_extra(@raw))
     end
 
     # Whether this node is an `ERROR` node, text the parser could not fit.
     def error? : Bool
-      LibTreeSitter.ts_node_is_error(@raw)
+      kept(LibTreeSitter.ts_node_is_error(@raw))
     end
 
     # Whether this node is or contains an error or a missing node.
     def has_error? : Bool
-      LibTreeSitter.ts_node_has_error(@raw)
+      kept(LibTreeSitter.ts_node_has_error(@raw))
     end
 
     # How much of this node the parser could not fit: the bytes inside `ERROR` nodes plus `MISSING_BYTES` per missing
@@ -94,7 +94,7 @@ module TreeSitter
 
     # Number of children, anonymous ones included.
     def child_count : Int32
-      LibTreeSitter.ts_node_child_count(@raw).to_i
+      kept(LibTreeSitter.ts_node_child_count(@raw)).to_i
     end
 
     # The child at *index*, anonymous ones included.
@@ -105,7 +105,7 @@ module TreeSitter
 
     # Number of named children.
     def named_child_count : Int32
-      LibTreeSitter.ts_node_named_child_count(@raw).to_i
+      kept(LibTreeSitter.ts_node_named_child_count(@raw)).to_i
     end
 
     # The named child at *index*.
@@ -193,7 +193,7 @@ module TreeSitter
     # is in no field or there is no child at *index*.
     def field_name_for_child(index : Int32) : String?
       return nil unless 0 <= index < child_count
-      name = LibTreeSitter.ts_node_field_name_for_child(@raw, index.to_u32)
+      name = kept(LibTreeSitter.ts_node_field_name_for_child(@raw, index.to_u32))
       name.null? ? nil : String.new(name)
     end
 
@@ -204,17 +204,17 @@ module TreeSitter
 
     # The node type before aliasing: the grammar rule's own name.
     def grammar_type : String
-      String.new(LibTreeSitter.ts_node_grammar_type(@raw))
+      String.new(kept(LibTreeSitter.ts_node_grammar_type(@raw)))
     end
 
     # The node type's symbol in its `Language` (`Language#symbol_name`).
     def symbol : Int32
-      LibTreeSitter.ts_node_symbol(@raw).to_i
+      kept(LibTreeSitter.ts_node_symbol(@raw)).to_i
     end
 
     # The symbol before aliasing, matching `#grammar_type`.
     def grammar_symbol : Int32
-      LibTreeSitter.ts_node_grammar_symbol(@raw).to_i
+      kept(LibTreeSitter.ts_node_grammar_symbol(@raw)).to_i
     end
 
     # The grammar of the node's tree.
@@ -224,22 +224,22 @@ module TreeSitter
 
     # Whether the node was changed by `Tree#edit` since the tree was parsed.
     def has_changes? : Bool
-      LibTreeSitter.ts_node_has_changes(@raw)
+      kept(LibTreeSitter.ts_node_has_changes(@raw))
     end
 
     # The parse state before this node, for `Language#valid_symbols`.
     def parse_state : Int32
-      LibTreeSitter.ts_node_parse_state(@raw).to_i
+      kept(LibTreeSitter.ts_node_parse_state(@raw)).to_i
     end
 
     # The parse state after this node.
     def next_parse_state : Int32
-      LibTreeSitter.ts_node_next_parse_state(@raw).to_i
+      kept(LibTreeSitter.ts_node_next_parse_state(@raw)).to_i
     end
 
     # Number of nodes in this subtree, this one included.
     def descendant_count : Int32
-      LibTreeSitter.ts_node_descendant_count(@raw).to_i
+      kept(LibTreeSitter.ts_node_descendant_count(@raw)).to_i
     end
 
     # The child of this node that is or contains *descendant*.
@@ -270,7 +270,7 @@ module TreeSitter
     # named child at *index*.
     def field_name_for_named_child(index : Int32) : String?
       return nil unless 0 <= index < named_child_count
-      name = LibTreeSitter.ts_node_field_name_for_named_child(@raw, index.to_u32)
+      name = kept(LibTreeSitter.ts_node_field_name_for_named_child(@raw, index.to_u32))
       name.null? ? nil : String.new(name)
     end
 
@@ -295,7 +295,7 @@ module TreeSitter
 
     # The subtree as an S-expression of named nodes with fields: `(document (array (number) (number)))`.
     def to_sexp : String
-      pointer = LibTreeSitter.ts_node_string(@raw)
+      pointer = kept(LibTreeSitter.ts_node_string(@raw))
       text = String.new(pointer)
       LibC.free(pointer.as(Void*))
       text
@@ -328,7 +328,15 @@ module TreeSitter
     end
 
     private def wrap(raw : LibTreeSitter::Node) : Node?
+      TreeSitter.keep_alive(@tree)
       LibTreeSitter.ts_node_is_null(raw) ? nil : Node.new(raw, @tree)
+    end
+
+    # Returns *value*, what a C call on `@raw` gave, having kept the tree alive during that call.
+    @[AlwaysInline]
+    private def kept(value : T) : T forall T
+      TreeSitter.keep_alive(@tree)
+      value
     end
 
     # A walk runs on a tree cursor rather than `child`/`next_sibling`: `ts_node_child` scans from the first child and
@@ -340,6 +348,7 @@ module TreeSitter
         yield pointerof(cursor)
       ensure
         LibTreeSitter.ts_tree_cursor_delete(pointerof(cursor))
+        TreeSitter.keep_alive(@tree)
       end
     end
 
