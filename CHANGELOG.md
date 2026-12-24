@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.1] - 2026-12-24
+
+### Fixed
+
+- languages: tag clojure references and ocaml val declarations
+
 ## [0.12.0] - 2026-12-19
 
 ### Added
