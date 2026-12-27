@@ -17,7 +17,7 @@ is needed.
 
 Run **Tree-sitter LSP: Install Grammar** and select one or more languages.
 Required injection grammars install automatically. Grammar archives and their
-queries are verified against the release index before atomically replacing an
+queries are verified against the grammar index before atomically replacing an
 earlier installation. **Tree-sitter LSP: Update Installed Grammars** updates
 them. The server restarts after either command.
 
@@ -47,7 +47,7 @@ Settings
      - language ids to handle; empty for every file
 
 ``treesitter-lsp --version`` prints the server version, supported grammar ABI
-and pack compatibility. The client accepts servers in the same release train;
+and grammar pack schema. The client accepts servers in the same release train;
 an incompatible universal download is rejected before it is run.
 
 Extension API

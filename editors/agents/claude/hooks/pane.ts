@@ -52,7 +52,7 @@ async function load($: EngineInterface): Promise<void> {
     if (view.available) {
       try {
         grammars = await list(false)
-        note = `release index unreachable (${reason}); showing installed grammars`
+        note = `grammar index unreachable (${reason}); showing installed grammars`
       } catch {
         note = `cannot list grammars: ${reason}`
       }
