@@ -131,4 +131,42 @@ describe TreeSitter::GrammarPacks::Installer do
       FileUtils.rm_rf(directory)
     end
   end
+
+  it "accepts an index whose server range spans several versions" do
+    directory = File.join(Dir.tempdir, "treesitter-packs-#{Random.rand(UInt64)}")
+    Dir.mkdir_p(directory)
+    begin
+      index = File.join(directory, "index.json")
+      File.write(index, {
+        schema: 1, server: {minimum: "0.1.0", maximum: "1000.0.0"}, release: "grammars-2026.12.27",
+        grammars: grammar_pack(directory, "base", "abc123"),
+      }.to_json)
+      installer = TreeSitter::GrammarPacks::Installer.new(index,
+        File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
+      installer.install(["base"]).first.status.should eq(TreeSitter::GrammarPacks::State::Current)
+    ensure
+      FileUtils.rm_rf(directory)
+    end
+  end
+
+  it "names the server range of an index that excludes this version" do
+    directory = File.join(Dir.tempdir, "treesitter-packs-#{Random.rand(UInt64)}")
+    Dir.mkdir_p(directory)
+    begin
+      index = File.join(directory, "index.json")
+      File.write(index, {
+        schema: 1, server: {minimum: "1000.0.0", maximum: "1001.0.0"},
+        grammars: grammar_pack(directory, "base", "abc123"),
+      }.to_json)
+      installer = TreeSitter::GrammarPacks::Installer.new(index,
+        File.join(directory, "lib"), File.join(directory, "queries"), File.join(directory, "state"))
+      expect_raises(TreeSitter::Error, "supports servers >=1000.0.0 <1001.0.0") { installer.install(["base"]) }
+    ensure
+      FileUtils.rm_rf(directory)
+    end
+  end
+
+  it "reads an index that does not depend on the server version" do
+    TreeSitter::GrammarPacks::DEFAULT_INDEX.should end_with("/download/grammar-index-#{TreeSitter::GrammarPacks::SCHEMA}/grammar-packs.json")
+  end
 end
