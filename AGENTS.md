@@ -287,8 +287,9 @@ agents: `.claude-plugin/plugin.json` + `.lsp.json` + `claude/` (Claude Code plug
   notices are toasts; a missing server also gets an `AbovePrompt` band (`band.ts`) until hidden for the load; a
   grammar is warned once per transcript (`$.state` `treesitter-lsp.warned`).
 - `editors/agents/.claude-plugin/types/` is written by Claude Code when it loads the mod and is ignored by git.
-- `/project:ship` bumps only the root `package.json`, `shard.yml` and `.claude-plugin/plugin.json`, so
-  `editors/agents/.claude-plugin/plugin.json` keeps its version until it is listed in `version_files`.
+- `/project:package` must bump `shard.yml` and `editors/agents/.claude-plugin/plugin.json`: list both in
+  `version_files` of the untracked `.claude/.project.json`. Claude Code caches the plugin by that version, so plugin
+  changes reach users only with a release.
 - `require "treesitter/fixture"` compiles the bundled json grammar for specs of a server.
 
 ## Extension points (`:nodoc:` but reachable)
