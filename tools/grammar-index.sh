@@ -16,18 +16,28 @@ asset=grammar-packs.json
 # The last release that carried the index itself; used until the first grammar release.
 first=v0.13.0
 
-# Fails when GitHub cannot be asked, so an outage is never taken for a missing index.
-exists() {
-  local found
-  found=$(cd "$root" && gh api "repos/{owner}/{repo}/git/matching-refs/tags/$tag" \
-    --jq "any(.[]; .ref == \"refs/tags/$tag\")") || exit 1
-  [[ $found == true ]]
+# Sets *releases* to the published release tags and *source* to the one holding
+# the current index: the stable release, else the newest dated one (an upload to
+# the stable release failed), else $first. A failing request ends the script, so
+# an outage is never taken for a missing index.
+locate() {
+  local held=false dated
+  releases=$(cd "$root" && gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+  if grep -qxF "$tag" <<< "$releases"; then
+    held=$(cd "$root" && gh release view "$tag" --json assets \
+      --jq "any(.assets[]; .name == \"$asset\" and .state == \"uploaded\")")
+  fi
+  if [[ $held == true ]]; then
+    source=$tag
+  else
+    dated=$(grep '^grammars-' <<< "$releases" | sort -V | tail -n 1) || true
+    source=${dated:-$first}
+  fi
 }
 
 fetch() {
-  local source=$first
-  if exists; then source=$tag; fi
-  (cd "$root" && gh release download "$source" --pattern "$asset" --output - ) > "$1"
+  locate
+  (cd "$root" && gh release download "$source" --pattern "$asset" --output -) > "$1"
   echo "grammar-index: read from $source" >&2
 }
 
@@ -37,15 +47,18 @@ publish() {
     { echo "grammar-index: $1 is not the index of a grammar release" >&2; exit 1; }
   work=$(mktemp -d) # global: the trap runs after this function returns
   trap 'rm -rf "$work"' EXIT
-  if exists; then
+  locate
+  # A rerun of an old release must not take newer packs away.
+  live=$source
+  if [[ $source == "$tag" ]]; then
     fetch "$work/live.json"
     live=$(jq -er .release "$work/live.json")
-    # A rerun of an old release must not take newer packs away.
-    if [[ $(printf '%s\n' "$live" "$release" | sort -V | tail -n 1) != "$release" ]]; then
-      echo "grammar-index: $live is live and newer than $release" >&2
-      exit 1
-    fi
-  else
+  fi
+  if [[ $live == grammars-* && $(printf '%s\n' "$live" "$release" | sort -V | tail -n 1) != "$release" ]]; then
+    echo "grammar-index: $live is newer than $release" >&2
+    exit 1
+  fi
+  if ! grep -qxF "$tag" <<< "$releases"; then
     (cd "$root" && gh release create "$tag" --target "$(git rev-parse HEAD)" --latest=false \
       --title "Grammar index (schema $schema)" \
       --notes "The index treesitter-lsp reads grammar packs from. Replaced by every grammars-* release; do not delete.")
