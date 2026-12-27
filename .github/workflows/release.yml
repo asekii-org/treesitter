@@ -32,6 +32,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Validate release version
+        run: |
+          set -euo pipefail
+          version=${RELEASE_VERSION#v}
+          test "$version" = "$(awk '/^version:/ {print $2}' shard.yml)"
       - name: Install Crystal 1.22.3
         # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
         run: |
@@ -55,105 +60,14 @@ jobs:
           tools/bundle-server.sh "build/${{ matrix.binary }}"
           "build/${{ matrix.binary }}" --version
           tools/package-server.sh "${RELEASE_VERSION#v}" "${{ matrix.target }}" "build/${{ matrix.binary }}" dist
+      - name: Check that the live grammar index supports this server
+        shell: bash
+        # Fails when `servers` in tools/grammars.yml excluded this version at the last grammar release.
+        run: '"build/${{ matrix.binary }}" grammar list --available > /dev/null'
       - uses: actions/upload-artifact@v4
         with:
           name: server-${{ matrix.target }}
           path: dist/*
-          if-no-files-found: error
-
-  grammar-matrix:
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Crystal 1.22.3
-        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
-        run: |
-          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
-          mkdir -p "$RUNNER_TEMP/crystal"
-          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
-            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
-          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
-      - name: Validate release version
-        run: |
-          set -euo pipefail
-          version=${RELEASE_VERSION#v}
-          test "$version" = "$(awk '/^version:/ {print $2}' shard.yml)"
-      - id: matrix
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # Only grammars whose sources changed since the previous release are built;
-          # merge-packs reuses the previous release's packs for the others.
-          previous=()
-          tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 20 --json tagName \
-            --jq "[.[].tagName | select(. != \"v${RELEASE_VERSION#v}\")][0] // empty")
-          if [[ -n $tag ]] && gh release download "$tag" --pattern grammar-packs.json --output "$RUNNER_TEMP/previous.json"; then
-            previous=(--previous "$RUNNER_TEMP/previous.json")
-          fi
-          # linux-x64 packs are built locally by tools/release-local.sh before tagging.
-          matrix=$(crystal run tools/release.cr -- grammar-matrix 16 "${previous[@]}" --platform linux-arm64)
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "grammar jobs: $(jq '.include | length' <<<"$matrix")"
-
-  grammars:
-    needs: grammar-matrix
-    if: needs.grammar-matrix.outputs.matrix != '{"include":[]}'
-    strategy:
-      fail-fast: false
-      max-parallel: 24
-      matrix: ${{ fromJSON(needs.grammar-matrix.outputs.matrix) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Crystal 1.22.3
-        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
-        run: |
-          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
-          mkdir -p "$RUNNER_TEMP/crystal"
-          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
-            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
-          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Install current Bash
-        if: runner.os == 'macOS'
-        run: |
-          brew install bash
-          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
-      - name: Install yq 4.55.1
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          case "$(uname -s)" in
-            Linux) os=Linux; exe=yq;;
-            Darwin) os=Darwin; exe=yq;;
-            *) os=Windows; exe=yq.exe;;
-          esac
-          [[ $(uname -m) == arm64 || $(uname -m) == aarch64 ]] && arch=arm64 || arch=amd64
-          curl -fsSL "https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_${os}_${arch}${exe#yq}" -o "$RUNNER_TEMP/bin/$exe"
-          chmod +x "$RUNNER_TEMP/bin/$exe"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Build pinned grammar packs
-        shell: bash
-        run: |
-          set -euo pipefail
-          compilers=()
-          case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) compilers=(CC=gcc CXX=g++);; esac
-          names=(${{ join(matrix.names, ' ') }})
-          env "${compilers[@]}" tools/grammars.sh -j 2 install "${names[@]}"
-          args=()
-          for name in "${names[@]}"; do args+=(--grammar "$name"); done
-          mkdir -p "packs/${{ matrix.target }}"
-          crystal run tools/release.cr -- grammar-packs --output "packs/${{ matrix.target }}" --platform "${{ matrix.target }}" "${args[@]}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: grammar-${{ matrix.os }}-${{ matrix.shard }}
-          path: packs/
           if-no-files-found: error
 
   client:
@@ -192,11 +106,8 @@ jobs:
           if-no-files-found: error
 
   assemble:
-    needs: [server, grammars, client]
-    # grammars is skipped when no grammar changed
-    if: ${{ !cancelled() && !failure() }}
+    needs: [server, client]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Install Crystal 1.22.3
@@ -214,36 +125,10 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - name: Merge grammar indexes and build universal VSIX
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Write the server index and build universal VSIX
         run: |
           set -euo pipefail
-          # Packs unchanged since the previous release keep its assets, which keeps the
-          # release under GitHub's asset limit and avoids re-uploading hundreds of files.
-          previous=()
-          tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 20 --json tagName \
-            --jq "[.[].tagName | select(. != \"v${RELEASE_VERSION#v}\")][0] // empty")
-          if [[ -n $tag ]] && gh release download "$tag" --pattern grammar-packs.json --output "$RUNNER_TEMP/previous.json"; then
-            previous=(--previous "$RUNNER_TEMP/previous.json")
-          fi
-          # linux-x64 packs and their partial index come from tools/release-local.sh,
-          # which uploads them to the draft release before the tag is pushed.
-          if [[ $GITHUB_REF == refs/tags/v* ]]; then
-            mkdir -p artifacts/local
-            # The pre-push hook starts it as the tag is pushed, so wait for its upload.
-            for attempt in $(seq 120); do
-              gh release download "${GITHUB_REF#refs/tags/}" --pattern 'grammar-packs-linux-x64-local.json' --dir artifacts/local 2>/dev/null && break
-              ((attempt < 120)) || { echo "::error::no linux-x64 grammar index on the release after 60 minutes; run tools/release-local.sh"; exit 1; }
-              sleep 30
-            done
-          fi
-          # upload-artifact strips packs/, so platform directories land in artifacts/
-          crystal run tools/release.cr -- merge-packs --input artifacts --output artifacts/grammar-packs.json "${previous[@]}"
           crystal run tools/release.cr -- server-index --input artifacts --output artifacts/servers.json
-          find artifacts -mindepth 2 -name "*.tar.gz" -type f -exec mv {} artifacts/ \;
-          find artifacts -mindepth 2 -name "grammar-packs-*.json" -type f -delete
-          find artifacts -mindepth 1 -type d -empty -delete
           cd editors/vscode
           npm version "${RELEASE_VERSION#v}" --no-git-tag-version --allow-same-version
           npm ci
@@ -274,7 +159,6 @@ jobs:
             done
             sleep 1
           done
-          gh release delete-asset "$tag" grammar-packs-linux-x64-local.json --yes 2>/dev/null || true
           gh release edit "$tag" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:
