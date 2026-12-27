@@ -3,6 +3,10 @@
 # Grammar registry read by tools/grammars.sh; the format is described in guides/grammar_registry.rst.
 cli: 0.25.10
 abi: 15
+# Server versions the released packs work with (maximum exclusive); quoted to stay strings.
+servers:
+  minimum: "0.13.0"
+  maximum: "1.0.0"
 queries:
   url: https://github.com/nvim-treesitter/nvim-treesitter
   revision: d3b72927d068ca6d30a7e2abf2eea660a14414a9

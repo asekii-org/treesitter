@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Runs the `ci` workflow of tools/ci.json with Packager on every pushed commit and stops the push
-# when it fails. Then, when a vX.Y.Z tag of HEAD is pushed (as /project:package does), starts
-# tools/release-local.sh in the background, so the linux-x64 grammar packs reach the release the
-# workflow waits for.
+# when it fails. Then, when a grammars-* tag of HEAD is pushed, starts tools/release-local.sh in the
+# background, so the linux-x64 grammar packs reach the release the workflow waits for.
 #
 # Enable with: ln -s ../../tools/git-hooks/pre-push .git/hooks/pre-push
 # (not core.hooksPath, which would switch off the other hooks in .git/hooks)
@@ -16,11 +15,11 @@ while read -r local_ref local_sha _ _; do
   [[ $local_sha =~ ^0+$ ]] && continue
   commit=$(git rev-parse --verify --quiet "$local_sha^{commit}") || continue
   [[ " ${commits[*]-} " == *" $commit "* ]] || commits+=("$commit")
-  [[ $local_ref == refs/tags/v* ]] || continue
+  [[ $local_ref == refs/tags/grammars-* ]] || continue
   if [[ $commit == "$head" ]]; then
     tags+=("${local_ref#refs/tags/}")
   else
-    echo "pre-push: ${local_ref#refs/tags/} is not HEAD; run tools/release-local.sh on it yourself" >&2
+    echo "pre-push: ${local_ref#refs/tags/} is not HEAD; check it out and run tools/release-local.sh yourself" >&2
   fi
 done
 
@@ -52,7 +51,7 @@ for tag in ${tags[@]+"${tags[@]}"}; do
       n=${fd##*/}
       ((n > 2)) && eval "exec $n>&-"
     done
-    cd "$root" && exec setsid nohup tools/release-local.sh -w
+    cd "$root" && exec setsid nohup tools/release-local.sh -w "$tag"
   ) </dev/null >"$log" 2>&1 &
   echo "pre-push: building linux-x64 grammar packs for $tag in the background; log: $log" >&2
 done

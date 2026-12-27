@@ -17,17 +17,17 @@ module TreeSitter::LSP
           Usage: treesitter-lsp grammar COMMAND [OPTIONS] [NAME...]
 
           Commands:
-            list      List installed grammars; --available includes the release index
+            list      List installed grammars; --available includes the grammar index
             install   Install NAME grammars and their dependencies, or --all
             update    Update all installed grammars, or only NAME grammars
 
           Options:
           USAGE
-        options.on("--available", "Include grammars available in the release index") { available = true }
+        options.on("--available", "Include grammars available in the grammar index") { available = true }
         options.on("--json", "Write machine-readable JSON") { json = true }
-        options.on("--all", "Install every grammar the release provides for this platform") { all = true }
+        options.on("--all", "Install every grammar the index provides for this platform") { all = true }
         options.on("-f", "--force", "Reinstall even when the revision is current") { force = true }
-        options.on("--index URL", "Read a different grammar release index") { |url| index_url = url }
+        options.on("--index URL", "Read a different grammar index") { |url| index_url = url }
         options.on("-h", "--help", "Show this help") { help = true }
       end
       parser.parse(args)

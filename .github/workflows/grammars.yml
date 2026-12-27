@@ -1,0 +1,182 @@
+name: Grammars
+
+# Releases grammar packs on their own, without a server release. See guides/releasing.rst.
+on:
+  push:
+    tags: ["grammars-*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build packs for, grammars-YYYY.MM.DD[.N]; nothing is published
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+# Each release starts from the index the one before it published.
+concurrency:
+  group: grammar-release
+  cancel-in-progress: false
+
+env:
+  GRAMMAR_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+
+jobs:
+  grammar-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Crystal 1.22.3
+        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
+        run: |
+          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
+          mkdir -p "$RUNNER_TEMP/crystal"
+          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
+            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
+          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
+      - name: Validate the grammar release tag
+        run: '[[ $GRAMMAR_TAG =~ ^grammars-[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]]'
+      - id: matrix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only grammars whose sources changed since the live index are built;
+          # merge-packs reuses its packs for the others.
+          tools/grammar-index.sh fetch "$RUNNER_TEMP/previous.json"
+          # linux-x64 packs are built locally by tools/release-local.sh.
+          matrix=$(crystal run tools/release.cr -- grammar-matrix 16 --previous "$RUNNER_TEMP/previous.json" --platform linux-arm64)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "grammar jobs: $(jq '.include | length' <<<"$matrix")"
+
+  grammars:
+    needs: grammar-matrix
+    if: needs.grammar-matrix.outputs.matrix != '{"include":[]}'
+    strategy:
+      fail-fast: false
+      max-parallel: 24
+      matrix: ${{ fromJSON(needs.grammar-matrix.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Crystal 1.22.3
+        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
+        run: |
+          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
+          mkdir -p "$RUNNER_TEMP/crystal"
+          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
+            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
+          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install yq 4.55.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          case "$(uname -s)" in
+            Linux) os=Linux; exe=yq;;
+            Darwin) os=Darwin; exe=yq;;
+            *) os=Windows; exe=yq.exe;;
+          esac
+          [[ $(uname -m) == arm64 || $(uname -m) == aarch64 ]] && arch=arm64 || arch=amd64
+          curl -fsSL "https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_${os}_${arch}${exe#yq}" -o "$RUNNER_TEMP/bin/$exe"
+          chmod +x "$RUNNER_TEMP/bin/$exe"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Build pinned grammar packs
+        shell: bash
+        run: |
+          set -euo pipefail
+          compilers=()
+          case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) compilers=(CC=gcc CXX=g++);; esac
+          names=(${{ join(matrix.names, ' ') }})
+          env "${compilers[@]}" tools/grammars.sh -j 2 install "${names[@]}"
+          args=()
+          for name in "${names[@]}"; do args+=(--grammar "$name"); done
+          mkdir -p "packs/${{ matrix.target }}"
+          crystal run tools/release.cr -- grammar-packs --tag "$GRAMMAR_TAG" --output "packs/${{ matrix.target }}" --platform "${{ matrix.target }}" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grammar-${{ matrix.os }}-${{ matrix.shard }}
+          path: packs/
+          if-no-files-found: error
+
+  assemble:
+    needs: [grammar-matrix, grammars]
+    # grammars is skipped when no grammar changed
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Crystal 1.22.3
+        # A release download, not install-crystal: its API calls exhaust the repository's rate limit.
+        run: |
+          arch=$(uname -m); [[ $arch == aarch64 ]] || arch=x86_64
+          mkdir -p "$RUNNER_TEMP/crystal"
+          curl -fsSL --retry 5 "https://github.com/crystal-lang/crystal/releases/download/1.22.3/crystal-1.22.3-1-linux-$arch-bundled.tar.gz" |
+            tar -xz --strip-components=2 -C "$RUNNER_TEMP/crystal"
+          echo "$RUNNER_TEMP/crystal/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Wait for the linux-x64 packs
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          # The pre-push hook starts tools/release-local.sh as the tag is pushed. It uploads the
+          # packs to the draft release, their partial index last.
+          mkdir -p artifacts/local
+          for attempt in $(seq 120); do
+            gh release download "$GRAMMAR_TAG" --pattern grammar-packs-linux-x64-local.json --dir artifacts/local 2>/dev/null && break
+            ((attempt < 120)) || { echo "::error::no linux-x64 grammar index on the release after 60 minutes; run tools/release-local.sh $GRAMMAR_TAG"; exit 1; }
+            sleep 30
+          done
+      - name: Merge grammar indexes
+        run: |
+          set -euo pipefail
+          # Unchanged packs keep the assets of the release that built them, which keeps this one
+          # under GitHub's asset limit.
+          mkdir -p artifacts
+          tools/grammar-index.sh fetch "$RUNNER_TEMP/previous.json"
+          # upload-artifact strips packs/, so platform directories land in artifacts/
+          crystal run tools/release.cr -- merge-packs --tag "$GRAMMAR_TAG" --input artifacts --output artifacts/grammar-packs.json --previous "$RUNNER_TEMP/previous.json"
+          find artifacts -mindepth 2 -name "*.tar.gz" -type f -exec mv {} artifacts/ \;
+          find artifacts -mindepth 2 -name "grammar-packs-*.json" -type f -delete
+          find artifacts -mindepth 1 -type d -empty -delete
+          (cd artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - name: Upload release assets
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          # Uploads one asset at a time with backoff: bulk uploads trip GitHub's secondary rate limit.
+          # Packs already present (a rerun) are skipped; the index and checksums are replaced.
+          present=$(gh release view "$GRAMMAR_TAG" --json assets --jq '.assets[].name')
+          for file in artifacts/*; do
+            name=$(basename "$file")
+            [[ $name == *.tar.gz ]] && grep -qxF "$name" <<<"$present" && continue
+            for attempt in 1 2 3 4 5 6; do
+              gh release upload "$GRAMMAR_TAG" "$file" --clobber && break
+              [[ $attempt == 6 ]] && exit 1
+              sleep $((attempt * 60))
+            done
+            sleep 1
+          done
+          # Never the latest release: releases/latest/download/install.sh must stay a server's.
+          gh release edit "$GRAMMAR_TAG" --draft=false --latest=false
+      - name: Update the live grammar index
+        if: github.event_name == 'push'
+        # Last, so the index never names a pack that cannot be downloaded yet.
+        run: tools/grammar-index.sh publish artifacts/grammar-packs.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ env.GRAMMAR_TAG }}
+          path: artifacts/*
+          if-no-files-found: error

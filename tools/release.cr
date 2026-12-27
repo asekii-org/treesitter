@@ -77,12 +77,15 @@ module TreeSitterRelease
     end
   end
 
-  def self.run(command, input, output, version, platform, names, previous = nil)
+  # Tags of grammar releases: a date, with a counter for further releases of one day.
+  GRAMMAR_TAG = /\Agrammars-[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?\z/
+
+  def self.run(command, input, output, version, tag, platform, names, previous = nil)
     case command
     when "grammar-packs"
-      pack(input, output, version, platform, names)
+      pack(output, grammar_tag(tag), platform, names)
     when "merge-packs"
-      merge(input, output, version, previous)
+      merge(input, output, grammar_tag(tag), previous)
     when "server-index"
       servers(input, output, version)
     else
@@ -145,7 +148,12 @@ module TreeSitterRelease
     digest.hexfinal
   end
 
-  private def self.pack(input, output, release, platform, names)
+  private def self.grammar_tag(tag) : String
+    raise ArgumentError.new("--tag grammars-YYYY.MM.DD[.N] is required") unless tag && tag.matches?(GRAMMAR_TAG)
+    tag
+  end
+
+  private def self.pack(output, release, platform, names)
     root = File.expand_path("..", __DIR__)
     registry = YAML.parse(File.read(File.join(root, "tools", "grammars.yml"))).as_h
     abi = registry["abi"].as_i
@@ -229,11 +237,11 @@ module TreeSitterRelease
       write_archive(destination, stage)
       FileUtils.rm_rf(stage)
       bytes = File.read(destination).to_slice
-      url = "#{REPOSITORY}/releases/download/v#{release}/#{filename}"
+      url = "#{REPOSITORY}/releases/download/#{release}/#{filename}"
       artifact = Artifact.new(url, Digest::SHA256.hexdigest(bytes), bytes.size.to_i64, libpath, queries, source_digest(root, registry, name, platform))
       result[name] = Entry.new(revision, abi, dependencies.sort, {platform => artifact})
     end
-    index = Index.new(1, compatibility(release), release, result)
+    index = Index.new(1, compatibility(registry), release, result)
     # Each matrix job writes its own partial index; equal names would overwrite each other when merged.
     shard = Digest::SHA256.hexdigest(selected.sort.join("\n"))[0, 12]
     File.write(File.join(output, "grammar-packs-#{platform}-#{shard}.json"), index.to_pretty_json + "\n")
@@ -291,7 +299,7 @@ module TreeSitterRelease
       end
     end
     STDERR.puts "reused #{reused} grammar packs from the previous release" if previous
-    File.write(output, Index.new(1, compatibility(release), release, grammars).to_pretty_json + "\n")
+    File.write(output, Index.new(1, compatibility(registry), release, grammars).to_pretty_json + "\n")
   end
 
   private def self.servers(input, output, release)
@@ -316,9 +324,10 @@ module TreeSitterRelease
     File.write(output, {schema: 1, version: release, targets: targets}.to_pretty_json + "\n")
   end
 
-  private def self.compatibility(release)
-    parts = release.split('.')
-    Compatibility.new("#{parts[0]}.#{parts[1]}.0", "#{parts[0]}.#{parts[1].to_i + 1}.0")
+  # The server versions the packs work with, from the registry: *minimum* inclusive, *maximum* exclusive.
+  private def self.compatibility(registry)
+    servers = registry["servers"]
+    Compatibility.new(servers["minimum"].as_s, servers["maximum"].as_s)
   end
 
   private def self.query_digest(directory)
@@ -411,6 +420,7 @@ command = "grammar-packs"
 input = "."
 output = "."
 version = TreeSitterRelease::VERSION
+tag = nil.as(String?)
 platform = {% if flag?(:darwin) %} "darwin" {% elsif flag?(:win32) %} "win32" {% else %} "linux" {% end %} + "-" + {% if flag?(:aarch64) %} "arm64" {% else %} "x64" {% end %}
 names = [] of String
 previous = nil.as(String?)
@@ -418,7 +428,8 @@ parser = OptionParser.new do |opts|
   opts.banner = "crystal run tools/release.cr -- [grammar-packs|merge-packs|server-index] [options]"
   opts.on("--input DIR", "Input directory") { |value| input = value }
   opts.on("--output PATH", "Output directory or JSON file") { |value| output = value }
-  opts.on("--version VERSION", "Release version") { |value| version = value }
+  opts.on("--version VERSION", "Server version (server-index)") { |value| version = value }
+  opts.on("--tag TAG", "Grammar release tag (grammar-packs, merge-packs)") { |value| tag = value }
   opts.on("--platform TARGET", "Grammar target") { |value| platform = value }
   opts.on("--grammar NAME", "Grammar to pack (repeatable)") { |value| names << value }
   opts.on("--previous PATH", "Previous release's grammar-packs.json, whose unchanged packs are reused") { |value| previous = value }
@@ -426,4 +437,4 @@ end
 parser.parse(ARGV)
 command = ARGV.shift if ARGV.first?.try(&.in?("grammar-packs", "merge-packs", "server-index"))
 parser.parse(ARGV)
-TreeSitterRelease.run(command, input, output, version, platform, names, previous)
+TreeSitterRelease.run(command, input, output, version, tag, platform, names, previous)

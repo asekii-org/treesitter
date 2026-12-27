@@ -9,7 +9,7 @@ require "semantic_version"
 require "uri"
 
 module TreeSitter
-  # Installs prebuilt grammars and their queries from the grammar packs of a treesitter release: each pack is
+  # Installs prebuilt grammars and their queries from the published grammar packs: each pack is
   # verified by size and SHA-256, brings its dependencies and replaces the installed files atomically.
   #
   # ```
@@ -20,7 +20,7 @@ module TreeSitter
   # TreeSitter::Language.load("json")
   # ```
   module GrammarPacks
-    # Raised when a release index or a pack cannot be read, does not match this version or platform, or fails
+    # Raised when a grammar index or a pack cannot be read, does not match this version or platform, or fails
     # verification.
     class Error < TreeSitter::Error
     end
@@ -33,25 +33,21 @@ module TreeSitter
       Broken
       # A grammar library not installed by an installer.
       Unmanaged
-      # In the release index for this platform, not installed.
+      # In the grammar index for this platform, not installed.
       Available
-      # Installed at the revision of the release index.
+      # Installed at the revision of the grammar index.
       Current
-      # Installed at another revision than the release index.
+      # Installed at another revision than the grammar index.
       Update
-      # In the release index, without a pack for this platform.
+      # In the grammar index, without a pack for this platform.
       Unavailable
     end
 
     # :nodoc:
     SCHEMA = 1
+    # Grammar packs are released apart from the shard: this release tag always holds the newest index of the schema.
     # :nodoc:
-    COMPATIBILITY = begin
-      parts = TreeSitter::VERSION.split('.')
-      ">=#{parts[0]}.#{parts[1]}.0 <#{parts[0]}.#{parts[1].to_i + 1}.0"
-    end
-    # :nodoc:
-    DEFAULT_INDEX = "https://github.com/asekii-org/treesitter/releases/download/v#{TreeSitter::VERSION}/grammar-packs.json"
+    DEFAULT_INDEX = "https://github.com/asekii-org/treesitter/releases/download/grammar-index-#{SCHEMA}/grammar-packs.json"
 
     # :nodoc:
     class Compatibility
@@ -92,7 +88,7 @@ module TreeSitter
         minimum = SemanticVersion.parse(server.minimum)
         maximum = SemanticVersion.parse(server.maximum)
         unless minimum <= version < maximum
-          raise Error.new("grammar index supports servers #{COMPATIBILITY}; this is #{TreeSitter::VERSION}")
+          raise Error.new("grammar index supports servers >=#{server.minimum} <#{server.maximum}; this is #{TreeSitter::VERSION}")
         end
       end
     end
@@ -110,14 +106,14 @@ module TreeSitter
       end
     end
 
-    # A grammar with its state, installed revision, release index revision, platform and dependencies.
+    # A grammar with its state, installed revision, grammar index revision, platform and dependencies.
     class Status
       include JSON::Serializable
       getter name : String
       getter status : State
       # The installed revision.
       getter installed : String?
-      # The revision in the release index.
+      # The revision in the grammar index.
       getter revision : String?
       getter platform : String?
       getter dependencies : Array(String)
@@ -146,12 +142,12 @@ module TreeSitter
       "#{os}-#{arch}"
     end
 
-    # Returns the URL of the release index: `TREESITTER_LSP_GRAMMAR_INDEX`, else the index of this version's release.
+    # Returns the URL of the grammar index: `TREESITTER_LSP_GRAMMAR_INDEX`, else the newest published index.
     def self.default_index : String
       ENV["TREESITTER_LSP_GRAMMAR_INDEX"]? || DEFAULT_INDEX
     end
 
-    # Lists, installs and updates the grammar packs of one release index.
+    # Lists, installs and updates the grammar packs of one grammar index.
     class Installer
       getter platform : String
 
@@ -193,7 +189,7 @@ module TreeSitter
         end + (names - states.map(&.name)).sort.map { |name| Status.new(name, :unmanaged) }
       end
 
-      # Returns the installed grammars, or with *available* every grammar of the release index compared with the
+      # Returns the installed grammars, or with *available* every grammar of the grammar index compared with the
       # installed ones.
       def list(available : Bool = false) : Array(Status)
         return installed unless available
@@ -253,7 +249,7 @@ module TreeSitter
         statuses
       end
 
-      # Updates the grammars *names*, or every installed one, to the release index revisions.
+      # Updates the grammars *names*, or every installed one, to the grammar index revisions.
       def update(names : Array(String) = [] of String) : Array(Status)
         remote = index
         selected = names.empty? ? installed.select(&.status.in?(State::Installed, State::Broken)).map(&.name) : names
@@ -268,7 +264,7 @@ module TreeSitter
       private def install_one(name : String, remote : Index, force : Bool, done : Set(String)) : Nil
         return if done.includes?(name)
         validate_name(name)
-        entry = remote.grammars[name]? || raise Error.new("grammar #{name} is not in the release index")
+        entry = remote.grammars[name]? || raise Error.new("grammar #{name} is not in the grammar index")
         entry.dependencies.each { |dependency| install_one(dependency, remote, false, done) }
         current = installed.find { |status| status.name == name }
         if !force && current && current.installed == entry.revision && current.status != State::Broken
@@ -303,7 +299,7 @@ module TreeSitter
           manifest = JSON.parse(File.read(File.join(staging, "manifest.json")))
           unless manifest["name"]? == name && manifest["revision"]? == entry.revision &&
                  manifest["platform"]? == @platform && manifest["abi"]? == entry.abi
-            raise Error.new("grammar #{name} pack manifest does not match the release index")
+            raise Error.new("grammar #{name} pack manifest does not match the grammar index")
           end
           has_library = !artifact.lib.nil?
           library = File.join(staging, library_filename(name))

@@ -76,7 +76,7 @@ treesitter-lsp grammar list --available
 treesitter-lsp grammar install c cpp python
 treesitter-lsp grammar install --all   # every grammar released for this platform
 treesitter-lsp grammar update
-treesitter-lsp --version   # server, ABI and pack compatibility
+treesitter-lsp --version   # server, ABI and grammar pack schema
 ```
 
 The server speaks LSP over standard input and output. `--queries DIR` (repeatable) is searched for query files before

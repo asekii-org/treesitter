@@ -74,6 +74,9 @@ The registry format:
 
    cli: 0.25.10      # tree-sitter-cli version that generates parsers for `generate: true` entries
    abi: 15           # ABI those parsers are generated for
+   servers:          # treesitter-lsp versions that can install the released packs
+     minimum: "0.13.0"
+     maximum: "1.0.0"  # excluded
    queries:          # shared query source: <path>/<name> holds the queries of entry <name>
      url: https://github.com/nvim-treesitter/nvim-treesitter
      revision: d3b72927d068ca6d30a7e2abf2eea660a14414a9

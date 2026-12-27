@@ -16,7 +16,7 @@ The universal package downloads the matching server from the project's release i
 - **Tree-sitter LSP: Update Installed Grammars** — update installed release packs.
 - **Tree-sitter LSP: Restart Server** — restart after changing server or grammar files manually.
 
-Server output is available in the **Tree-sitter LSP** output channel. Run `treesitter-lsp --version` to print server, grammar ABI and pack compatibility information.
+Server output is available in the **Tree-sitter LSP** output channel. Run `treesitter-lsp --version` to print server, grammar ABI and grammar pack schema.
 
 ## Settings
 
