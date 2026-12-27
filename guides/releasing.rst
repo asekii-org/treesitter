@@ -34,7 +34,8 @@ revision, CLI version, ABI, platform, queries, licenses and a local grammar's
 sources). The build matrix leaves out grammars whose digest equals the live
 index's, and the merged index keeps the earlier release's asset for them, so only
 changed packs are built and uploaded; this keeps a release under GitHub's
-1000-asset limit. Bump ``PACK_FORMAT`` in ``tools/release.cr`` when the pack
+1000-asset limit and its API rate limits, which a full set of about 900 packs
+exceeds. Bump ``PACK_FORMAT`` in ``tools/release.cr`` when the pack
 layout changes, to rebuild every pack. Never delete an earlier release that holds
 packs: later indexes reuse them. Assets are uploaded one at a time with backoff
 into a draft release that is published once complete; rerunning the job skips
