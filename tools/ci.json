@@ -4,6 +4,26 @@
   "files": [
     "shard.yml"
   ],
+  "pushes": [
+    {
+      "refs": [
+        "refs/heads/**",
+        "refs/tags/**"
+      ],
+      "workflows": [
+        "ci"
+      ]
+    },
+    {
+      "refs": [
+        "refs/tags/grammars-*"
+      ],
+      "workflows": [
+        "grammar-packs"
+      ],
+      "phase": "after"
+    }
+  ],
   "workflows": {
     "check": {
       "description": "Run the Crystal specs",
@@ -109,6 +129,19 @@
         {
           "run": [
             "true"
+          ]
+        }
+      ]
+    },
+    "grammar-packs": {
+      "description": "Build and upload the linux-x64 packs of a pushed grammars-* tag",
+      "steps": [
+        {
+          "name": "packs",
+          "run": [
+            "sh",
+            "-c",
+            "exec tools/release-local.sh -w \"${PACKAGER_REF#refs/tags/}\""
           ]
         }
       ]

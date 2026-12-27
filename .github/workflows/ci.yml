@@ -1,7 +1,7 @@
 # .github/workflows/ci.yml
 name: CI
 
-# Pushes are checked locally by tools/git-hooks/pre-push (tools/ci.json); this covers pull requests.
+# Pushes are checked locally by the push rules in tools/ci.json; this covers pull requests.
 on:
   pull_request:
   workflow_dispatch:
