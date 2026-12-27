@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Builds the linux-x64 grammar packs of the current release here and uploads them, with their
-# partial index, to the GitHub release. Run before pushing the vX.Y.Z tag: the release workflow
-# builds the other platforms and merges this index.
+# partial index, to the GitHub release. The release workflow builds the other platforms, waits for
+# this index and merges it.
 #
 #   tools/release-local.sh [-j JOBS] [-w]
 #
 # -w waits up to 10 minutes for HEAD to reach origin/main (the pre-push hook in tools/git-hooks
-# starts it this way while /project:ship pushes main and the tag; the release workflow waits for
+# starts it this way when a release pushes main and the tag; the release workflow waits for
 # the upload).
 #
 # Needs gh (authenticated), jq, crystal and the tools/grammars.sh requirements.

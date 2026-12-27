@@ -1,14 +1,49 @@
 #!/usr/bin/env bash
-# Starts tools/release-local.sh in the background when a vX.Y.Z tag of HEAD is pushed (as
-# /project:ship does), so the linux-x64 grammar packs reach the release the workflow waits for.
-# Enable with: git config core.hooksPath tools/git-hooks
+# Runs the `ci` workflow of tools/ci.json with Packager on every pushed commit and stops the push
+# when it fails. Then, when a vX.Y.Z tag of HEAD is pushed (as /project:package does), starts
+# tools/release-local.sh in the background, so the linux-x64 grammar packs reach the release the
+# workflow waits for.
+#
+# Enable with: ln -s ../../tools/git-hooks/pre-push .git/hooks/pre-push
+# (not core.hooksPath, which would switch off the other hooks in .git/hooks)
+set -u
+manifest=tools/ci.json
 root=$(git rev-parse --show-toplevel)
 head=$(git rev-parse HEAD)
+commits=()
+tags=()
 while read -r local_ref local_sha _ _; do
-  [[ $local_ref == refs/tags/v* && $local_sha != 0000000000000000000000000000000000000000 ]] || continue
-  tag=${local_ref#refs/tags/}
-  [[ $(git rev-parse "$local_ref^{commit}") == "$head" ]] ||
-    { echo "pre-push: $tag is not HEAD; run tools/release-local.sh on it yourself" >&2; continue; }
+  [[ $local_sha =~ ^0+$ ]] && continue
+  commit=$(git rev-parse --verify --quiet "$local_sha^{commit}") || continue
+  [[ " ${commits[*]-} " == *" $commit "* ]] || commits+=("$commit")
+  [[ $local_ref == refs/tags/v* ]] || continue
+  if [[ $commit == "$head" ]]; then
+    tags+=("${local_ref#refs/tags/}")
+  else
+    echo "pre-push: ${local_ref#refs/tags/} is not HEAD; run tools/release-local.sh on it yourself" >&2
+  fi
+done
+
+for commit in ${commits[@]+"${commits[@]}"}; do
+  if ! git cat-file -e "$commit:$manifest" 2>/dev/null; then
+    echo "pre-push: ${commit:0:7} has no $manifest; not checked" >&2
+    continue
+  fi
+  command -v packager >/dev/null ||
+    { echo "pre-push: packager is not installed; push with --no-verify to skip the checks" >&2; exit 1; }
+  log=$(mktemp)
+  echo "pre-push: checking ${commit:0:7}" >&2
+  # Steps must not see the variables git sets for hooks.
+  if ! (unset $(git rev-parse --local-env-vars)
+        cd "$root" && packager run ci --config "$manifest" --revision "$commit" --jobs 3) </dev/null >"$log" 2>&1; then
+    grep -v '^GC Warning' "$log" | tail -n 60 >&2
+    echo "pre-push: ${commit:0:7} failed its checks, nothing pushed; log: $log" >&2
+    exit 1
+  fi
+  rm -f "$log"
+done
+
+for tag in ${tags[@]+"${tags[@]}"}; do
   log=${XDG_STATE_HOME:-$HOME/.local/state}/treesitter/release-local-$tag.log
   mkdir -p "$(dirname "$log")"
   # Close every inherited descriptor (git's pipes) so the push does not wait for the build.

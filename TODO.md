@@ -30,8 +30,8 @@ Decision: GitHub Actions builds and publishes all release packs. Local packing i
 
 ## Done: hybrid packing
 
-- linux-x64 packs: `tools/release-local.sh` here, uploaded to the draft release before tagging. linux-arm64: CI. Local libraries need only GLIBC_2.14.
-- Workflow fails assemble on a tag without `grammar-packs-linux-x64-local.json` on the draft.
+- linux-x64 packs: `tools/release-local.sh` here, started by the pre-push hook when the tag is pushed. linux-arm64: CI. Local libraries need only GLIBC_2.14.
+- Workflow waits up to 60 minutes for `grammar-packs-linux-x64-local.json` on the release, then fails assemble.
 
 ## Open
 
