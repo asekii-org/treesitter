@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.13.0] - 2026-12-27
+
+### Added
+
+- languages: add crish grammar
+
 ## [0.12.2] - 2026-12-24
 
 ### Fixed
