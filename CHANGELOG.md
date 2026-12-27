@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.14.0] - 2026-12-27
+
+### Breaking
+
+- grammars: release grammar packs on their own track
+
 ## [0.13.0] - 2026-12-27
 
 ### Added
