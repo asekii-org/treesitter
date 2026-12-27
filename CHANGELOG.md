@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.14.3] - 2026-12-27
+
+### Fixed
+
+- keep workspace searches from blocking the server in large folders
+
 ## [0.14.0] - 2026-12-27
 
 ### Breaking

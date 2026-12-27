@@ -343,6 +343,70 @@ describe TreeSitter::Index do
     end
   end
 
+  it "searches near files first, stops at its limits and refuses a partial rename" do
+    root = File.join(Dir.tempdir, "treesitter-index-limits-#{Process.pid}")
+    near = File.join(root, "z", "near")
+    Dir.mkdir_p(near)
+    Dir.mkdir_p(File.join(root, "a"))
+    library = %({"add": 1}\n)
+    paths = [File.join(near, "lib.json"), File.join(root, "z", "lib.json"), File.join(root, "a", "lib.json")]
+    paths.each { |path| File.write(path, library) }
+    begin
+      index = TreeSitter::Index.new([root]) { |name| configuration if name == "json" }
+      text = %({"main": "add"}\n)
+      entry = index.open(File.join(near, "main.json"), configuration, ide_tree(text), text)
+      found = -> { index.definitions(entry, 10).map(&.entry.path) }
+      found.call.should eq(paths)
+      index.truncated?.should be_false
+      index.rename(entry, 10, "x").not_nil!.size.should eq(4)
+
+      index.max_bytes = library.bytesize.to_i64 * 2
+      found.call.should eq(paths.first(2))
+      index.truncated?.should be_true
+      index.references(entry, 10).first.entry.should be(entry)
+      expect_raises(TreeSitter::Error, "too large") { index.rename(entry, 10, "x") }
+      index.rename_range(entry, 10).should eq(9...14)
+      unknown = %({"other": "none"}\n)
+      other = index.open(File.join(near, "other.json"), configuration, ide_tree(unknown), unknown)
+      expect_raises(TreeSitter::Error, "too large") { index.rename_range(other, 11) }
+      index.close(other.path)
+
+      index.max_bytes = 1_000_000_i64
+      index.max_files = 1
+      found.call.should eq(paths.first(1))
+      index.truncated?.should be_true
+
+      index.max_files = 100
+      index.max_time = Time::Span.zero
+      found.call.should be_empty
+      index.truncated?.should be_true
+      index.rename(entry, 10, "x").not_nil!.size.should eq(4)
+      index.max_time.should eq(Time::Span.zero)
+    ensure
+      FileUtils.rm_rf(root)
+    end
+  end
+
+  it "keeps a bounded number of files between searches" do
+    root = File.join(Dir.tempdir, "treesitter-index-cache-#{Process.pid}")
+    Dir.mkdir_p(root)
+    source = %({"add": 1}\n)
+    paths = Array.new(3) { |number| File.join(root, "#{number}.json").tap { |path| File.write(path, source) } }
+    begin
+      index = TreeSitter::Index.new { |name| configuration if name == "json" }
+      index.max_bytes = source.bytesize.to_i64 * 2
+      first = index.entry(paths[0]).not_nil!
+      index.entry(paths[0]).should be(first)
+      index.entry(paths[1])
+      index.entry(paths[0]).should be(first)
+      last = index.entry(paths[2])
+      index.entry(paths[2]).should be(last)
+      index.entry(paths[0]).should_not be(first)
+    ensure
+      FileUtils.rm_rf(root)
+    end
+  end
+
   it "keeps local names to their own document" do
     locals = TreeSitter::Query.new(JSON_GRAMMAR, <<-SCM)
       (object) @local.scope
