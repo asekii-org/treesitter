@@ -131,4 +131,4 @@ exit TreeSitter::LSP::Server.new(STDIN, STDOUT, query_directories: ["/path/to/qu
 
 ## License
 
-MIT. The vendored Tree-sitter runtime keeps its MIT license in `ext/tree-sitter/LICENSE` (its Unicode headers: `ext/tree-sitter/src/unicode/LICENSE`). The bundled JSON grammar keeps its own MIT license in `spec/fixtures/json/LICENSE`. The tags queries taken from aider keep their Apache License 2.0; see `languages/LICENSE.md`.
+MIT. The vendored Tree-sitter runtime keeps its MIT license in `ext/tree-sitter/LICENSE` (its Unicode headers: `ext/tree-sitter/src/unicode/LICENSE`). The bundled JSON grammar keeps its own MIT license in `spec/fixtures/json/LICENSE`. The tags queries taken from aider keep their Apache License 2.0, and the crish queries keep their GPL-2.0; see `languages/LICENSE.md`.

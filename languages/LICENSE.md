@@ -7,6 +7,9 @@ The `custom/tags.scm` of these directories, except `crystal`, are copied unchang
 `crystal/tags.scm` comes from [repo-map](https://github.com/shpeckman/repo-map) (MIT License), with `#strip!` and
 `@ignore` in place of repo-map's `strip` property and `@name.ignore`.
 
+`crish/queries/` comes from [crish](https://gitlab.com/shpeckman/crish) (GNU General Public License, version 2),
+`tree-sitter/queries/`, unchanged.
+
 ## From `aider/queries/tree-sitter-language-pack`
 
 arduino, bash, c, c_sharp, chatito, commonlisp, cpp, d, dart, elisp, elixir, elm, gleam, go, java,
