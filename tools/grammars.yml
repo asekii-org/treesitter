@@ -219,7 +219,7 @@ grammars:
     generate: true
   crish:
     url: https://gitlab.com/shpeckman/crish.git
-    revision: a87d822d18b88dbf447948242da5f18aed4541db
+    revision: 186e325cfa50e7ce175fcf48d4b3b779706948f8
     location: editors/tree-sitter
     queries: editors/tree-sitter/queries
   crystal:
