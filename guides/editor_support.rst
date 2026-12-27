@@ -63,7 +63,10 @@ top of parsing and queries:
   tags of open documents (``#open(path, configuration, tree, source)``,
   ``#close(path)``) and of the files below *roots* (by ``FileType.detect``;
   hidden and ``node_modules`` directories, symbolic links and files over 1 MiB
-  skipped; reread when modified). The block maps a grammar name to an
+  skipped; reread when modified). A search visits the files closest to its
+  document first and stops after ``#max_files`` (50000), ``#max_bytes``
+  (64 MiB of source) or ``#max_time`` (5 seconds); ``#truncated?`` tells
+  whether the last one did. The block maps a grammar name to an
   ``Index::Configuration`` (name, language, tags configuration, locals query)
   or ``nil``. For a byte in an open ``Index::Entry``:
   ``#definitions(entry, byte)`` and ``#references(entry, byte, definitions)``
@@ -77,7 +80,8 @@ top of parsing and queries:
   searches definitions by characters in order, ignoring case. Results are
   capped at 500. ``#rename(entry, byte, name)`` returns the ``TextEdit``
   lists, by entry, renaming every occurrence ``#references`` finds (not
-  capped; ``nil`` without a definition); ``#rename_range(entry, byte)`` the
+  capped; ``nil`` without a definition; it ignores ``#max_time`` and raises
+  ``Error`` rather than return part of the edits); ``#rename_range(entry, byte)`` the
   range of a renamable name. ``Entry#point(byte)`` and ``#line(row)`` convert offsets.
 
 .. code-block:: crystal

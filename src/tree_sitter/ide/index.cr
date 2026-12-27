@@ -21,6 +21,9 @@ module TreeSitter
   #
   # Open documents are what `#open` was last given for them; other files are read again when their modification
   # time changes. Positions are byte offsets in each entry's `Entry#source`.
+  #
+  # A search visits the files closest to its document first and stops at `#max_files`, `#max_bytes` or
+  # `#max_time`; `#truncated?` tells whether the last one did.
   class Index
     # The grammar queries the index reads a language with: *tags*, else *locals*; with neither its files have no
     # tags.
@@ -122,11 +125,35 @@ module TreeSitter
     # The tag kind of calls.
     CALL = "call"
 
+    # A file's entry, the modification time it was read at and the last search that used it.
+    private class Cached
+      getter time : Time
+      getter entry : Entry
+      property search : UInt64
+
+      def initialize(@time : Time, @entry : Entry, @search : UInt64)
+      end
+    end
+
     # The directories whose files are searched besides the open documents.
     property roots : Array(String)
 
+    # The most files one search visits, with or without a grammar.
+    property max_files : Int32 = 50_000
+
+    # The most bytes of source one search reads, and about the most kept in memory between searches.
+    property max_bytes : Int64 = 67_108_864_i64
+
+    # The longest one search visits files, or `nil` for no limit. `#rename` and `#rename_range` ignore it.
+    property max_time : Time::Span? = 5.seconds
+
+    # Returns whether the last search stopped at a limit, leaving files out.
+    getter? truncated : Bool = false
+
     @open = {} of String => Entry
-    @files = {} of String => {Time, Entry}
+    @files = {} of String => Cached
+    @files_bytes = 0_i64
+    @search = 0_u64
     @parsers = {} of String => Parser
 
     # Creates an index of the files below *roots*, resolving a grammar name to its configuration with
@@ -159,19 +186,32 @@ module TreeSitter
     def entry(path : String) : Entry?
       @open[path]? || begin
         info = File.info?(path) || return
-        file_entry(path, info) if info.file?
+        return unless info.file?
+        configuration = file_configuration(path) || return
+        @search += 1
+        file_entry(path, info, configuration)
       end
     end
 
     # Yields *first*, the other open documents, then the files below the roots that are not open, each once.
-    # Files are visited in path order, depth first, skipping symbolic links, hidden and `SKIPPED` directories and
-    # files larger than `MAX_FILE_SIZE`.
+    # Files are visited from the directory of *first* (else of the document opened last) outwards, each directory in
+    # path order, depth first, skipping symbolic links, hidden and `SKIPPED` directories and files larger than
+    # `MAX_FILE_SIZE`, until `#max_files`, `#max_bytes` or `#max_time` is reached (`#truncated?`).
     def each_entry(first : Entry? = nil, & : Entry ->) : Nil
+      @truncated = false
+      @search += 1
       yield first if first
       @open.each_value { |entry| yield entry unless entry.same?(first) }
-      each_file do |path, info|
+      bytes = 0_i64
+      each_file(first.try(&.path) || @open.last_key?) do |path, info|
         next if @open.has_key?(path) || first.try(&.path) == path
-        entry = file_entry(path, info) || next
+        configuration = file_configuration(path) || next
+        bytes += info.size
+        if bytes > @max_bytes
+          @truncated = true
+          break
+        end
+        entry = file_entry(path, info, configuration) || next
         yield entry
       end
     end
@@ -248,22 +288,24 @@ module TreeSitter
       found
     end
 
-    # Returns the range of the name at *byte* in the open *entry* when `#rename` can rename it, else `nil`.
+    # Returns the range of the name at *byte* in the open *entry* when `#rename` can rename it, else `nil`. Raises
+    # `Error` when no definition was found but the search was `#truncated?`.
     def rename_range(entry : Entry, byte : Int32) : Range(Int32, Int32)?
       name, range, locals, node = target(entry, byte) || return
       return range if locals && node && locals.definition(node)
-      range unless definitions(name, entry, 1).empty?
+      range unless complete { definitions(name, entry, 1) }.empty?
     end
 
     # Returns the edits that rename the name at *byte* in the open *entry* to *name*, by entry: every occurrence
     # `#references` finds, without its limit. Returns `nil` when the name has no definition.
     #
     # Names match across entries by text, so every definition and reference with the old name is renamed,
-    # whichever scope it belongs to in another file.
+    # whichever scope it belongs to in another file. Raises `Error` when the search was `#truncated?`, instead of
+    # returning part of the edits.
     def rename(entry : Entry, byte : Int32, name : String) : Hash(Entry, Array(TextEdit))?
       rename_range(entry, byte) || return
       edits = {} of Entry => Array(TextEdit)
-      references(entry, byte, limit: Int32::MAX).each do |location|
+      complete { references(entry, byte, limit: Int32::MAX) }.each do |location|
         (edits[location.entry] ||= [] of TextEdit) << TextEdit.new(location.range, name)
       end
       edits
@@ -362,38 +404,110 @@ module TreeSitter
       @configurations[name] = @resolve.call(name)
     end
 
-    private def file_entry(path : String, info : File::Info) : Entry?
+    # Returns the configuration of the grammar of the file at *path* when it gives tags.
+    private def file_configuration(path : String) : Configuration?
       name = FileType.detect(path) || return
       configuration = configuration(name) || return
-      return unless configuration.tags || configuration.locals
-      cached = @files[path]?
-      return cached[1] if cached && cached[0] == info.modification_time
+      configuration if configuration.tags || configuration.locals
+    end
+
+    private def file_entry(path : String, info : File::Info, configuration : Configuration) : Entry?
+      if cached = @files[path]?
+        if cached.time == info.modification_time
+          cached.search = @search
+          return cached.entry
+        end
+        forget(path, cached)
+      end
       source = File.read(path) rescue return
       return unless source.valid_encoding?
-      parser = @parsers[name] ||= Parser.new(configuration.language)
-      tree = parser.parse(source)
-      tags = Outline.tags(tree, source, tags: configuration.tags, locals: configuration.locals) || [] of Tag
-      entry = Entry.new(path, configuration, source, nil, tags)
-      @files[path] = {info.modification_time, entry}
+      entry = Entry.new(path, configuration, source, nil, file_tags(source, configuration))
+      @files[path] = Cached.new(info.modification_time, entry, @search)
+      @files_bytes += source.bytesize
+      evict if @files_bytes > @max_bytes
       entry
     end
 
-    private def each_file(& : String, File::Info ->) : Nil
+    # Returns the tags of *source*, freeing its tree at once: the collector does not see the size of trees.
+    private def file_tags(source : String, configuration : Configuration) : Array(Tag)
+      parser = @parsers[configuration.name] ||= Parser.new(configuration.language)
+      tree = parser.parse(source)
+      begin
+        Outline.tags(tree, source, tags: configuration.tags, locals: configuration.locals) || [] of Tag
+      ensure
+        tree.finalize
+      end
+    end
+
+    # Forgets the files the current search has not used. What it used is within `#max_bytes` itself, so this runs
+    # about once per search and never drops what the same search just read.
+    private def evict : Nil
+      @files.select { |_, cached| cached.search != @search }.each { |path, cached| forget(path, cached) }
+    end
+
+    private def forget(path : String, cached : Cached) : Nil
+      @files.delete(path)
+      @files_bytes -= cached.entry.source.bytesize
+    end
+
+    # Returns the result of the search in the block, run without `#max_time`; raises when it left files out.
+    private def complete(&)
+      @truncated = false
+      max_time, @max_time = @max_time, nil
+      found = begin
+        yield
+      ensure
+        @max_time = max_time
+      end
+      raise Error.new("cannot rename: the workspace is too large to search completely") if @truncated
+      found
+    end
+
+    # Yields the files below the roots, those closest to the file *near* first, and sets `@truncated` when it stops
+    # at a limit. Limits are checked for every directory entry, since most files may have no grammar.
+    private def each_file(near : String?, & : String, File::Info ->) : Nil
       stack = @roots.reverse
+      ancestors(near) { |directory| stack << directory } if near
+      visited = Set(String).new
+      files = 0
+      started = Time.instant
       while directory = stack.pop?
+        next unless visited.add?(directory)
         children = Dir.children(directory).sort! rescue next
         directories = [] of String
         children.each do |name|
+          if files >= @max_files || @max_time.try { |limit| started.elapsed > limit }
+            @truncated = true
+            return
+          end
           path = File.join(directory, name)
           info = File.info?(path, follow_symlinks: false) || next
           if info.directory?
-            directories << path unless name.starts_with?('.') || SKIPPED.includes?(name)
-          elsif info.file? && info.size <= MAX_FILE_SIZE
-            yield path, info
+            directories << path unless skipped?(name)
+          else
+            files += 1
+            yield path, info if info.file? && info.size <= MAX_FILE_SIZE
           end
         end
         directories.reverse_each { |path| stack << path }
       end
+    end
+
+    # Yields the directories from the root holding the file *path* down to its own, as far as a search enters them.
+    private def ancestors(path : String, & : String ->) : Nil
+      directory = @roots.find { |root| path.starts_with?(File.join(root, "")) } || return
+      parts = path[File.join(directory, "").size..].split('/')
+      parts.pop
+      yield directory
+      parts.each do |name|
+        directory = File.join(directory, name)
+        return if skipped?(name) || !File.info?(directory, follow_symlinks: false).try(&.directory?)
+        yield directory
+      end
+    end
+
+    private def skipped?(directory : String) : Bool
+      directory.starts_with?('.') || SKIPPED.includes?(directory)
     end
 
     private def inside?(inner : Range(Int32, Int32), outer : Range(Int32, Int32)) : Bool

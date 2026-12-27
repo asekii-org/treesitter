@@ -73,8 +73,10 @@ module TreeSitter
     end
 
     # :nodoc:
+    # Safe to call early, once nothing uses the tree or its nodes.
     def finalize
       LibTreeSitter.ts_tree_delete(@pointer)
+      @pointer = Pointer(Void).null
     end
 
     private def take_regions(pointer : LibTreeSitter::Range*, count : UInt32) : Array(Region)

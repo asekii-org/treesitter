@@ -157,9 +157,11 @@ module TreeSitter::LSP
       end
     end
 
-    # Records every open document in the index and forgets closed ones; returns the entry of *document*.
+    # Records every open document in the index and forgets closed ones and the texts of the last request; returns the
+    # entry of *document*.
     private def sync(document : Document? = nil) : Index::Entry?
       @uris.clear
+      @texts.clear
       found = nil
       @documents.each_value do |open|
         path = Document.path(open.uri)
@@ -178,7 +180,7 @@ module TreeSitter::LSP
       @uris[entry.path]? || "file://#{URI.encode_path(entry.path)}"
     end
 
-    # Returns the text of *entry* in the server's encoding: its open document's, else one made once per entry.
+    # Returns the text of *entry* in the server's encoding: its open document's, else one made once per request.
     private def text(entry : Index::Entry) : Text
       if (uri = @uris[entry.path]?) && (document = @documents[uri]?) && document.text.string.same?(entry.source)
         return document.text
