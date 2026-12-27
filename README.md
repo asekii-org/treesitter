@@ -1,6 +1,5 @@
 # treesitter
 
-[![CI](https://github.com/asekii-org/treesitter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/asekii-org/treesitter/actions/workflows/ci.yml)
 [![Release](https://github.com/asekii-org/treesitter/actions/workflows/release.yml/badge.svg)](https://github.com/asekii-org/treesitter/actions/workflows/release.yml)
 [![Open VSX](https://img.shields.io/open-vsx/v/shpeckman/treesitter-lsp?label=Open%20VSX)](https://open-vsx.org/extension/shpeckman/treesitter-lsp)
 

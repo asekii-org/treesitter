@@ -1,0 +1,117 @@
+{
+  "name": "treesitter",
+  "version": "0.0.0",
+  "files": [
+    "shard.yml"
+  ],
+  "workflows": {
+    "check": {
+      "description": "Run the Crystal specs",
+      "steps": [
+        {
+          "name": "Install shards",
+          "run": [
+            "shards",
+            "install"
+          ]
+        },
+        {
+          "name": "Specs",
+          "run": [
+            "crystal",
+            "spec"
+          ],
+          "timeout": 1200
+        }
+      ]
+    },
+    "client": {
+      "description": "Test and package the editor client",
+      "steps": [
+        {
+          "name": "Install packages",
+          "directory": "editors/vscode",
+          "run": [
+            "npm",
+            "ci"
+          ]
+        },
+        {
+          "name": "Tests",
+          "directory": "editors/vscode",
+          "run": [
+            "npm",
+            "test"
+          ]
+        },
+        {
+          "name": "Audit",
+          "directory": "editors/vscode",
+          "run": [
+            "npm",
+            "audit",
+            "--omit=dev"
+          ]
+        },
+        {
+          "name": "Package",
+          "directory": "editors/vscode",
+          "run": [
+            "npm",
+            "run",
+            "package",
+            "--",
+            "--out",
+            "treesitter-lsp-ci.vsix"
+          ]
+        }
+      ]
+    },
+    "release-tools": {
+      "description": "Build the release tool and check its grammar matrix",
+      "steps": [
+        {
+          "name": "Create bin",
+          "run": [
+            "mkdir",
+            "-p",
+            "bin"
+          ]
+        },
+        {
+          "name": "Build",
+          "run": [
+            "crystal",
+            "build",
+            "tools/release.cr",
+            "-o",
+            "bin/treesitter-release"
+          ]
+        },
+        {
+          "name": "Grammar matrix",
+          "run": [
+            "bin/treesitter-release",
+            "grammar-matrix",
+            "2"
+          ]
+        }
+      ]
+    },
+    "ci": {
+      "description": "Run every check that a push must pass",
+      "needs": [
+        "check",
+        "client",
+        "release-tools"
+      ],
+      "steps": [
+        {
+          "run": [
+            "true"
+          ]
+        }
+      ]
+    }
+  }
+}

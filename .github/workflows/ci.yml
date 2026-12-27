@@ -1,11 +1,10 @@
 # .github/workflows/ci.yml
 name: CI
 
+# Pushes are checked locally by tools/git-hooks/pre-push (tools/ci.json); this covers pull requests.
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
