@@ -66,7 +66,7 @@
   (#any-of? @function.builtin
     "!" "." ":" "[" "_" "abbr" "and" "argparse" "begin" "bg" "bind" "block" "break" "breakpoint"
     "builtin" "case" "cd" "command" "commandline" "complete" "contains" "continue" "count"
-    "crish_indent" "crish_key_reader" "disown" "echo" "else" "emit" "end" "eval" "exec" "exit"
+    "crish_env" "crish_indent" "crish_key_reader" "disown" "echo" "else" "emit" "end" "eval" "exec" "exit"
     "false" "fg" "for" "function" "functions" "history" "if" "jobs" "math" "not" "or" "path"
     "printf" "pwd" "random" "read" "realpath" "return" "set" "set_color" "source" "status"
     "string" "switch" "test" "time" "true" "type" "ulimit" "umask" "wait" "while"))
