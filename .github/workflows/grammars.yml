@@ -131,8 +131,8 @@ jobs:
         if: github.event_name == 'push'
         run: |
           set -euo pipefail
-          # The pre-push hook starts tools/release-local.sh as the tag is pushed. It uploads the
-          # packs to the draft release, their partial index last.
+          # The push rules in tools/ci.json start tools/release-local.sh after the tag is
+          # pushed. It uploads the packs to the draft release, their partial index last.
           mkdir -p artifacts/local
           for attempt in $(seq 120); do
             gh release download "$GRAMMAR_TAG" --pattern grammar-packs-linux-x64-local.json --dir artifacts/local 2>/dev/null && break

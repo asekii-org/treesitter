@@ -5,8 +5,8 @@
 #
 #   tools/release-local.sh [-j JOBS] [-w] grammars-YYYY.MM.DD[.N]
 #
-# -w waits up to 10 minutes for HEAD to reach origin/main (the pre-push hook in tools/git-hooks
-# starts it this way when such a tag is pushed).
+# -w waits up to 10 minutes for HEAD to reach origin/main (the push rules in tools/ci.json
+# start it this way after such a tag is pushed).
 #
 # Needs gh (authenticated), jq, crystal and the tools/grammars.sh requirements.
 set -euo pipefail

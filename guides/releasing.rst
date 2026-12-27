@@ -66,9 +66,9 @@ packs in CI. With the registry change on ``main`` and pushed, tag it:
    git tag -a grammars-2026.12.27 -m grammars-2026.12.27
    git push origin grammars-2026.12.27
 
-The pre-push hook then starts ``tools/release-local.sh`` in the background. Without
-the hook, run ``tools/release-local.sh -j 4 grammars-2026.12.27`` before pushing the
-tag. The script builds the linux-x64 grammars whose sources changed since the live
+The push hook then starts ``tools/release-local.sh`` in the background and logs to
+``.git/packager-push.log``. Without the hook, run
+``tools/release-local.sh -j 4 grammars-2026.12.27`` before pushing the tag. The script builds the linux-x64 grammars whose sources changed since the live
 index, creates the draft release and uploads their packs with the partial index
 ``grammar-packs-linux-x64-local.json``; repeated uploads are safe. The workflow waits
 up to 60 minutes for that index, fails without it, and merges it with the CI packs.
