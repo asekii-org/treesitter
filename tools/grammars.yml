@@ -215,9 +215,9 @@ grammars:
     generate: true
   crish:
     url: https://gitlab.com/shpeckman/crish.git
-    revision: 385741780618a6c23f50ca17141686c38de9c40b
-    location: tree-sitter
-    queries: tree-sitter/queries
+    revision: a87d822d18b88dbf447948242da5f18aed4541db
+    location: editors/tree-sitter
+    queries: editors/tree-sitter/queries
   crystal:
     url: https://github.com/crystal-lang-tools/tree-sitter-crystal
     revision: ba72bf8fcab6ab4e7fdc4e169eee50a8ce549dfe
