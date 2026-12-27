@@ -26,6 +26,7 @@ module TreeSitter
       "cmake"           => %w(cmake),
       "commonlisp"      => %w(lisp cl),
       "cpp"             => %w(cpp cc cxx c++ hpp hh hxx h++ ipp),
+      "crish"           => %w(crish),
       "crystal"         => %w(cr),
       "css"             => %w(css),
       "cuda"            => %w(cu cuh),
@@ -130,6 +131,7 @@ module TreeSitter
     private INTERPRETERS = {
       "awk"        => %w(awk gawk mawk),
       "bash"       => %w(sh bash zsh ksh dash),
+      "crish"      => %w(crish),
       "crystal"    => %w(crystal),
       "fish"       => %w(fish),
       "javascript" => %w(node nodejs deno bun),

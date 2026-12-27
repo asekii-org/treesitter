@@ -213,6 +213,11 @@ grammars:
     url: https://github.com/ricomariani/tree-sitter-cgsql
     revision: a52fd004e5977b886b931a54b1bdcbd91101d862
     generate: true
+  crish:
+    url: https://gitlab.com/shpeckman/crish.git
+    revision: 385741780618a6c23f50ca17141686c38de9c40b
+    location: tree-sitter
+    queries: tree-sitter/queries
   crystal:
     url: https://github.com/crystal-lang-tools/tree-sitter-crystal
     revision: ba72bf8fcab6ab4e7fdc4e169eee50a8ce549dfe
