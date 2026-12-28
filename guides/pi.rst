@@ -1,3 +1,10 @@
+..
+   ---
+   title: pi
+   description: Use the language server in pi.
+   tags: [pi, extension, lsp]
+   ---
+
 pi
 ==
 

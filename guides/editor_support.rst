@@ -1,3 +1,10 @@
+..
+   ---
+   title: Editor support
+   description: Detect file types, and use what editors and language servers build on parsing.
+   tags: [editors, file-types]
+   ---
+
 Editor support
 ==============
 

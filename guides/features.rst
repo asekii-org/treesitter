@@ -1,3 +1,10 @@
+..
+   ---
+   title: Features
+   description: What the language server offers, and which query files each feature needs.
+   tags: [lsp, queries, diagnostics]
+   ---
+
 Features
 ========
 

@@ -12,7 +12,8 @@ libtree-sitter is used. Installed query files are found with
 `TreeSitter::Queries.read(language, kind)` (Neovim layout, `; inherits:` and
 `; extends`); `LanguageConfiguration#query(kind)` reads a grammar
 repository's. A custom allocator can be set with `TreeSitter.allocator=`.
-The full API is in `guides/` (index in `README.md`).
+The full API is in `guides/` (index in `README.md`). Every guide starts with a
+comment holding `title`, `description` and `tags` as YAML front matter.
 
 ## Install and require
 

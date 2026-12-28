@@ -1,3 +1,10 @@
+..
+   ---
+   title: Queries
+   description: Find installed query files, and run queries with predicates.
+   tags: [queries, predicates]
+   ---
+
 Queries
 =======
 

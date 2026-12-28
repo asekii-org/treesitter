@@ -1,3 +1,10 @@
+..
+   ---
+   title: Testing
+   description: Check the captures of queries with comments in test files.
+   tags: [testing, queries, specs]
+   ---
+
 Testing
 =======
 

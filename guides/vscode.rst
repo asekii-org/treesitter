@@ -1,3 +1,10 @@
+..
+   ---
+   title: VSCodium / VS Code
+   description: Install and set up the Tree-sitter extension in VSCodium or VS Code.
+   tags: [vscode, vscodium, extension, lsp]
+   ---
+
 VSCodium / VS Code
 ==================
 
