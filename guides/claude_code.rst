@@ -1,3 +1,10 @@
+..
+   ---
+   title: Claude Code
+   description: Use the language server and its grammar commands in Claude Code.
+   tags: [claude-code, plugin, lsp]
+   ---
+
 Claude Code
 ===========
 

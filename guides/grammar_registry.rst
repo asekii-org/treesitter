@@ -1,3 +1,10 @@
+..
+   ---
+   title: Grammar registry
+   description: How grammars are listed, built and installed with their queries.
+   tags: [grammars, registry, build]
+   ---
+
 Grammar registry
 ================
 

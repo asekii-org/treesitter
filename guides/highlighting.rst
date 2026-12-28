@@ -1,3 +1,10 @@
+..
+   ---
+   title: Highlighting and tags
+   description: Highlight code and extract tags with the queries of a grammar.
+   tags: [highlighting, tags, queries]
+   ---
+
 Highlighting and tags
 =====================
 

@@ -1,3 +1,10 @@
+..
+   ---
+   title: Crystal grammars
+   description: Use grammars converted to Crystal, without shared libraries, and their typed nodes.
+   tags: [grammars, typed-nodes]
+   ---
+
 Crystal grammars
 ================
 
